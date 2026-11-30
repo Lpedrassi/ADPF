@@ -4456,7 +4456,7 @@
   </div>
 </div>
 
-<script type="module" src="aluno.js?v=20261105"></script>
+<script type="module" src="aluno.js?v=20261118"></script>
 <script type="module" src="biblia.js"></script>
 
 <script type="module">
@@ -4473,8 +4473,8 @@
   import { firebaseConfig } from "./firebase-config.js";
   import { buscarTodosEventos, salvarEvento, excluirEvento, buscarDepartamentosAgenda, salvarDepartamentosAgenda, renomearCategoriaEventos } from "./agenda.js";
   // Mesma URL da tag <script> abaixo: assim o aluno.js carrega uma única vez (senão, as ações ficam duplicadas)
-  import { abrirSolicitarRevistaComo, abrirMeuPedidoComo, temPedidoRevistaComo } from "./aluno.js?v=20261105";
-  import { gerarCapaDoPdf, baixarRevistaDoDrive } from "./leitor-revista.js";
+  import { abrirSolicitarRevistaComo, abrirMeuPedidoComo, temPedidoRevistaComo } from "./aluno.js?v=20261118";
+  import { gerarCapaDoPdf, gerarPaginasDoPdf, baixarRevistaDoDrive } from "./leitor-revista.js?v=20261118";
   import { sincronizarCelularLogin, sincronizarNomeUsuario, validarDadosUnicos, atualizarEmailNosIndices } from "./celular-login.js?v=20261101";
 
   // auth.js e agenda.js (importados acima via <script src>) ja podem ter
@@ -10448,6 +10448,17 @@
         if (snap.exists()) {
           const d = snap.data();
           licaoAtualDados = d;
+          // Revistas do Drive sem páginas em imagem: o admin gera as páginas ao abrir (uma vez)
+          if (d.revistaPdfDriveId && !d.revistaPdfPaginasIds && usuarioAtualCache && usuarioAtualCache.perfil === "admin") {
+            (async () => {
+              try {
+                const bytesPdf = await baixarRevistaDoDrive(d.revistaPdfDriveId);
+                await gerarPaginasRevista("revistaPdf", ref, salaIdAtual(), bytesPdf, (d.revistaPdfNome || "revista").replace(/\.pdf$/i, ""));
+              } catch (err) {
+                console.error("Não foi possível gerar as páginas da revista:", err);
+              }
+            })();
+          }
           // Revistas enviadas antes da capa existir: o admin gera a capa ao abrir (uma vez)
           if (d.revistaPdfDriveId && !d.revistaPdfCapa && usuarioAtualCache && usuarioAtualCache.perfil === "admin") {
             (async () => {
@@ -10902,6 +10913,62 @@
       }
     };
 
+    // Páginas da revista em imagem (WebP): cada página vai para o Drive e o índice (ids) vai para a lição
+    async function gerarPaginasRevista(campo, ref, salaId, bytes, nomeBase) {
+      avisar("Gerando as páginas da revista. Pode levar alguns minutos...", "ok");
+      const blobs = await gerarPaginasDoPdf(bytes);
+      const ids = [];
+      for (let i = 0; i < blobs.length; i++) {
+        const arquivoPagina = new File([blobs[i]], `${nomeBase} - p${String(i + 1).padStart(3, "0")}.webp`, { type: "image/webp" });
+        const enviado = await enviarArquivoParaDrive(arquivoPagina, salaId);
+        ids.push(enviado.driveFileId);
+      }
+      await setDoc(ref, { [campo + "PaginasIds"]: ids, [campo + "PaginasLargura"]: 1200 }, { merge: true });
+      licaoAtualDados = Object.assign({}, licaoAtualDados, { [campo + "PaginasIds"]: ids });
+      avisar(`Páginas da revista prontas (${ids.length}).`, "ok");
+    }
+
+    // Migração em lote: converte todas as revistas (aluno e professor) em páginas de imagem.
+    // Mesmo arquivo em duas lições (ex.: Colunas e Adultos) é convertido uma vez só.
+    window.converterRevistasEmPaginas = async function () {
+      const salasSnap = await getDocs(collection(db, "salas"));
+      const salaDaRevista = {};
+      salasSnap.forEach((s) => {
+        const revistaId = s.data().revistaId;
+        if (revistaId && !salaDaRevista[revistaId] && SALA_DRIVE_FOLDERS[s.id]) salaDaRevista[revistaId] = s.id;
+      });
+      const licoesSnap = await getDocs(collection(db, "licoes"));
+      const jaConvertidos = new Map(); // driveId -> ids das páginas
+      let convertidas = 0;
+      for (const d of licoesSnap.docs) {
+        if (d.id === "_revistas") continue;
+        const x = d.data();
+        const salaId = salaDaRevista[x.revistaId];
+        if (!salaId) { console.warn("Sem sala com a revista:", d.id); continue; }
+        for (const campo of ["revistaPdf", "revistaPro"]) {
+          const driveId = x[campo + "DriveId"];
+          if (!driveId || x[campo + "PaginasIds"]) continue;
+          let ids = jaConvertidos.get(driveId);
+          if (!ids) {
+            const blobs = await gerarPaginasDoPdf(await baixarRevistaDoDrive(driveId));
+            ids = [];
+            for (let i = 0; i < blobs.length; i++) {
+              const nome = `${x[campo + "Nome"] || "revista"}`.replace(/\.pdf$/i, "");
+              const arq = new File([blobs[i]], `${nome} - p${String(i + 1).padStart(3, "0")}.webp`, { type: "image/webp" });
+              const enviado = await enviarArquivoParaDrive(arq, salaId);
+              ids.push(enviado.driveFileId);
+            }
+            jaConvertidos.set(driveId, ids);
+            convertidas++;
+            console.log(`Convertida ${d.id} (${campo}): ${ids.length} páginas`);
+          }
+          await setDoc(d.ref, { [campo + "PaginasIds"]: ids, [campo + "PaginasLargura"]: 1200 }, { merge: true });
+        }
+      }
+      console.log(`Concluído: ${convertidas} revistas convertidas.`);
+      return convertidas;
+    };
+
     async function enviarRevista(campo, input, btn, atualizarUI) {
       const revistaId = revistaIdAtual();
       const arquivo = input.files && input.files[0];
@@ -10949,6 +11016,13 @@
         atualizarUI();
         input.value = "";
         avisar("PDF enviado com sucesso.", "ok");
+        // Revista do aluno: gera as páginas em imagem em segundo plano (o aluno usa as páginas, não o PDF)
+        if (/\.pdf$/i.test(arquivo.name)) {
+          gerarPaginasRevista(campo, ref, salaId, await arquivo.arrayBuffer(), arquivo.name.replace(/\.pdf$/i, "")).catch((err) => {
+            console.error("Páginas da revista:", err);
+            avisar("Não foi possível gerar as páginas da revista. " + (err.message || ""), "erro");
+          });
+        }
       } catch (err) {
         avisar("Não foi possível enviar o PDF. " + (err.message || ""), "erro");
         console.error(err);

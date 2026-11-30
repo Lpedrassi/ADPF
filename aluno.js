@@ -16,7 +16,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js";
 import { firebaseConfig } from "./firebase-config.js";
-import { baixarRevistaDoDrive, criarLeitor } from "./leitor-revista.js";
+import { baixarRevistaDoDrive, criarLeitor } from "./leitor-revista.js?v=20261118";
 
 // Reaproveita app do Firebase se já foi criado
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
@@ -31,6 +31,7 @@ const HOJE_ISO = `${ANO}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${Strin
 let salaIdAluno = null;
 let nomeSalaAluno = "";
 let revistaDriveId = "";
+let revistaPaginasIds = []; // páginas da revista em imagem (WebP no Drive), se já foram geradas
 let leitor = null;
 let controlesLigados = false;
 let uidAluno = null;
@@ -170,6 +171,7 @@ async function carregarAulasDoTrimestre() {
     if (estePedido !== pedidoAulasAtual) return; // outra sala ou trimestre foi escolhido enquanto isso
     const licoes = licaoSnap.exists() && Array.isArray(licaoSnap.data().licoes) ? licaoSnap.data().licoes : [];
     revistaDriveId = licaoSnap.exists() ? (licaoSnap.data()[modoRevistaProfessor ? "revistaProDriveId" : "revistaPdfDriveId"] || "") : "";
+    revistaPaginasIds = licaoSnap.exists() ? (licaoSnap.data()[modoRevistaProfessor ? "revistaProPaginasIds" : "revistaPdfPaginasIds"] || []) : [];
 
     if (!licoes.length) {
       const opt = document.createElement("option");
@@ -257,7 +259,7 @@ function voltarParaPainel() {
 async function carregarRevistaDaLicao(paginaInicial = 1) {
   const status = document.getElementById("alunoLeitorStatus");
   if (leitor) leitor.fechar();
-  if (!revistaDriveId) {
+  if (!revistaDriveId && !revistaPaginasIds.length) {
     status.textContent = "Esta lição ainda não tem revista disponível.";
     return;
   }
@@ -275,8 +277,13 @@ async function carregarRevistaDaLicao(paginaInicial = 1) {
   }
 
   try {
-    const bytes = await baixarRevistaDoDrive(revistaDriveId);
-    await leitor.abrir(bytes, paginaInicial);
+    // Com páginas em imagem, só a página pedida é baixada; senão, o PDF inteiro (revistas antigas)
+    if (revistaPaginasIds.length) {
+      await leitor.abrirPaginas(revistaPaginasIds, paginaInicial);
+    } else {
+      const bytes = await baixarRevistaDoDrive(revistaDriveId);
+      await leitor.abrir(bytes, paginaInicial);
+    }
   } catch (err) {
     console.error("Erro ao abrir revista:", err);
     status.textContent = err.message || "Não foi possível abrir a revista agora.";
