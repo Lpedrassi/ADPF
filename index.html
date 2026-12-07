@@ -9963,7 +9963,8 @@
     // Quem fica no domingo: principal antes de secundário; entre iguais, a menor prioridade (1 = mais alta).
     // Salas sem ciclo começam no primeiro professor do pool, a partir de efetivoEm (1.4 seção 13).
     function calcularEscalasGerais(lista, efetivoEm) {
-      const fim = (Number(efetivoEm.slice(0, 4)) + 1) + "-12-31";
+      // Limite de 12 meses a partir de hoje: nada além disso é calculado nem gravado
+      const fim = limiteEscalaISO();
       const excl = {};
       let grades = {};
       let ciclos = {};
@@ -10212,6 +10213,12 @@
       }
     }
 
+    // Limite de criação de escala: 12 meses a partir de hoje (AAAA-MM-DD). Não se cria escala acima disso.
+    function limiteEscalaISO() {
+      const d = new Date();
+      const l = new Date(d.getFullYear() + 1, d.getMonth(), d.getDate());
+      return l.getFullYear() + "-" + String(l.getMonth() + 1).padStart(2, "0") + "-" + String(l.getDate()).padStart(2, "0");
+    }
     // Troca manual de professor num domingo (Gerenciar Escala). A sala passa a ter um novo ciclo que começa
     // nesse domingo, com o professor escolhido; a sequência segue com o próximo da ordem. Depois, reprogramação
     // geral de todas as salas (1.4 seção 12): cálculo, conflitos, confirmação e só então gravação.
@@ -10219,6 +10226,10 @@
       const hojeTroca = (() => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); })();
       const avisar = (texto) => mostrarAvisoEscala("Mudança não gravada", texto, [{ texto: "Entendi", valor: true, principal: true }]);
       if (!uid) return false;
+      if (dataISO > limiteEscalaISO()) {
+        await avisar("Não se cria escala além de 12 meses a partir de hoje (até " + formatarData(limiteEscalaISO()) + ").");
+        return false;
+      }
       if (dataISO < hojeTroca) {
         await avisar("Não se altera a escala de datas passadas. Escolha um domingo de hoje em diante.");
         return false;
@@ -15684,7 +15695,9 @@
         document.getElementById("rodizioDe").value = isoParaDataBrLocal(primeiroSemEscala);
         // Até sugerido: último dia do mês do De (evita gerar até datas muito distantes sem querer)
         const [anoDe, mesDe] = primeiroSemEscala.split("-").map(Number);
-        document.getElementById("rodizioAte").value = isoParaDataBrLocal(isoDeData(new Date(anoDe, mesDe, 0)));
+        const fimDoMesDe = isoDeData(new Date(anoDe, mesDe, 0));
+        const limiteAte = limiteEscalaISO();
+        document.getElementById("rodizioAte").value = isoParaDataBrLocal(fimDoMesDe > limiteAte ? limiteAte : fimDoMesDe);
         salas.forEach((sala) => {
           const bloco = document.createElement("div");
           bloco.className = "rodizio-sala";
@@ -16151,6 +16164,10 @@
       if (!ate) { marcarErroRodizio(ateEl); ateEl.scrollIntoView({ block: "center", behavior: "smooth" }); rodizioSalaStatus.textContent = "Informe o Até em dd/mm/aaaa."; return; }
       if (de < isoDeData(new Date())) { marcarErroRodizio(deEl); rodizioSalaStatus.textContent = "O De não pode ser no passado."; return; }
       if (ate < de) { marcarErroRodizio(ateEl); rodizioSalaStatus.textContent = "O Até não pode ser anterior ao De."; return; }
+      // Limite de 12 meses a partir de hoje: não se cria escala além disso
+      const limite = limiteEscalaISO();
+      if (de > limite) { marcarErroRodizio(deEl); deEl.scrollIntoView({ block: "center", behavior: "smooth" }); rodizioSalaStatus.textContent = "O De não pode ser depois de " + formatarData(limite) + " (12 meses a partir de hoje)."; return; }
+      if (ate > limite) { marcarErroRodizio(ateEl); ateEl.scrollIntoView({ block: "center", behavior: "smooth" }); rodizioSalaStatus.textContent = "O Até não pode ser depois de " + formatarData(limite) + " (12 meses a partir de hoje)."; return; }
       const ativosPorSala = {};
       document.querySelectorAll(".rodizio-prof:checked").forEach((c) => {
         (ativosPorSala[c.dataset.sala] = ativosPorSala[c.dataset.sala] || []).push(c.dataset.uid);
@@ -16504,34 +16521,64 @@
       });
     });
 
-    async function abrirModalLicoes(turmaId, turmaTitulo) {
+    async function abrirModalLicoes(turmaId, turmaTitulo, anoPedido, triPedido) {
       try {
         // Lições da revista da sala (Gerenciar Lições) e o professor de cada data (Gerenciar Escala)
+        // Sem pedido, abre o trimestre atual; o botão "Próximo trimestre" chama de novo com ano e trimestre
         const salaModal = salaDaTurma[turmaId];
         const agoraModal = new Date();
-        const { ref: licRefModal } = await refLicoesDaSala(salaModal, agoraModal.getFullYear(), Math.floor(agoraModal.getMonth() / 3) + 1);
+        const anoModal = anoPedido || agoraModal.getFullYear();
+        const triModal = triPedido || Math.floor(agoraModal.getMonth() / 3) + 1;
+        const { ref: licRefModal } = await refLicoesDaSala(salaModal, anoModal, triModal);
         const licSnapModal = await getDoc(doc(db, "licoesPublicas", licRefModal.id));
         const licoesRevista = licSnapModal.exists() && Array.isArray(licSnapModal.data().licoes) ? licSnapModal.data().licoes : [];
-        const licoes = [];
-        for (const [i, l] of licoesRevista.entries()) {
-          const esc = await getDoc(doc(db, "escalaEbd", salaModal + "_" + l.data));
-          licoes.push({
-            numero: i + 1,
-            titulo: l.titulo || "",
-            data: isoParaBrCard(l.data),
-            professor: esc.exists() ? textoEscalaParaExibir(esc.data()) : ""
-          });
+        // Os domingos do trimestre, numerados de 1 a 13 (ou 14), sempre. A lição é o número do domingo no trimestre;
+        // o título vem da revista quando existe. Recesso (1.4 seção 11): a linha inteira fica como recesso.
+        const iniTri = anoModal + "-" + String((triModal - 1) * 3 + 1).padStart(2, "0") + "-01";
+        const fimTri = anoModal + "-" + String(triModal * 3).padStart(2, "0") + "-31";
+        const escSnapModal = await getDocs(query(collection(db, "escalaEbd"), where("salaId", "==", salaModal)));
+        const escalaPorData = {};
+        escSnapModal.forEach((d) => {
+          const e = d.data();
+          if (e.data >= iniTri && e.data <= fimTri) escalaPorData[e.data] = e;
+        });
+        const tituloPorData = {};
+        licoesRevista.forEach((l) => { tituloPorData[l.data] = l.titulo || ""; });
+        const domingosTri = [];
+        const dTri = new Date(anoModal, (triModal - 1) * 3, 1);
+        dTri.setDate(1 + ((7 - dTri.getDay()) % 7));
+        while (dTri.getFullYear() === anoModal && dTri.getMonth() <= triModal * 3 - 1) {
+          domingosTri.push(anoModal + "-" + String(dTri.getMonth() + 1).padStart(2, "0") + "-" + String(dTri.getDate()).padStart(2, "0"));
+          dTri.setDate(dTri.getDate() + 7);
         }
+        const licoes = domingosTri.map((data, i) => {
+          const esc = escalaPorData[data];
+          const recesso = !!(esc && esc.recesso === true);
+          return {
+            numero: i + 1,
+            titulo: recesso ? "RECESSO" : (tituloPorData[data] || ""),
+            data: isoParaBrCard(data),
+            professor: esc && (esc.professorUid || recesso) ? textoEscalaParaExibir(esc) : "",
+            recesso: recesso
+          };
+        });
 
         // Criar e mostrar modal
-        mostrarModalLicoes(turmaTitulo, licoes);
+        mostrarModalLicoes(turmaId, turmaTitulo, licoes, anoModal, triModal);
       } catch (err) {
         console.error(`Erro ao carregar lições de ${turmaId}:`, err);
         alert("Não foi possível carregar as lições. Tente novamente.");
       }
     }
 
-    function mostrarModalLicoes(turmaTitulo, licoes) {
+    function mostrarModalLicoes(turmaId, turmaTitulo, licoes, ano, tri) {
+      const nomesTrimestre = ["1º Trimestre", "2º Trimestre", "3º Trimestre", "4º Trimestre"];
+      const agoraTri = new Date();
+      const triAtual = Math.floor(agoraTri.getMonth() / 3) + 1;
+      const anoAtualTri = agoraTri.getFullYear();
+      const ehAtual = ano === anoAtualTri && tri === triAtual;
+      const proxAno = tri === 4 ? ano + 1 : ano;
+      const proxTri = tri === 4 ? 1 : tri + 1;
       // Criar modal dinamicamente (similar ao login-modal)
       let modalLicoes = document.getElementById("modalLicoes");
       if (!modalLicoes) {
@@ -16546,28 +16593,42 @@
       card.className = "login-card";
       card.style.cssText = "width:90%;max-width:600px;max-height:80vh;overflow-y:auto;";
 
-      let html = `<h2 style='margin-bottom:20px;'>${turmaTitulo}</h2>`;
+      let html = `<h2 style='margin-bottom:6px;'>${turmaTitulo}</h2>`;
+      // Navegação discreta: no trimestre atual, só "Próximo trimestre" (máximo um à frente); no próximo, só "Voltar"
+      // Setas redondas discretas, no mesmo estilo do seletor de mês do admin
+      const estiloSeta = "width:30px;height:30px;border-radius:50%;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer;opacity:0.75;font-size:16px;line-height:1;padding:0;";
+      const lado = ehAtual
+        ? `<button type='button' id='licProximoTri' title='Próximo trimestre' style='${estiloSeta}'>›</button>`
+        : `<span style='width:30px;'></span>`;
+      const ladoEsq = !ehAtual
+        ? `<button type='button' id='licVoltarAtual' title='Voltar para o trimestre atual' style='${estiloSeta}'>‹</button>`
+        : `<span style='width:30px;'></span>`;
+      html += `<div style='display:flex;align-items:center;justify-content:center;gap:14px;margin:0 0 12px;'>${ladoEsq}<span>${nomesTrimestre[tri - 1]} de ${ano}</span>${lado}</div>`;
       html += "<table style='width:100%;border-collapse:collapse;font-size:14px;'>";
       html += "<tr style='background:#2d3436;color:white;'><th style='border:1px solid #555;padding:8px;'>Lição</th><th style='border:1px solid #555;padding:8px;'>Título</th><th style='border:1px solid #555;padding:8px;'>Data</th><th style='border:1px solid #555;padding:8px;'>Professor</th></tr>";
 
       licoes.forEach((licao) => {
-        html += `<tr style='border:1px solid #ddd;'>
+        html += `<tr style='border:1px solid #ddd;${licao.recesso ? "background:#fdecea;font-weight:bold;" : ""}'>
           <td style='border:1px solid #ddd;padding:8px;text-align:center;'>${licao.numero || "—"}</td>
-          <td style='border:1px solid #ddd;padding:8px;'>${licao.titulo || "—"}</td>
+          <td style='border:1px solid #ddd;padding:8px;'>${licao.titulo || ""}</td>
           <td style='border:1px solid #ddd;padding:8px;text-align:center;'>${licao.data || "—"}</td>
           <td style='border:1px solid #ddd;padding:8px;'>${licao.professor || "—"}</td>
         </tr>`;
       });
 
       html += "</table>";
-      html += "<button class='btn' style='margin-top:20px;display:block;margin-left:auto;margin-right:auto;width:200px;border-radius:999px;'>Fechar</button>";
+      html += "<button id='licFechar' class='btn' style='margin-top:20px;display:block;margin-left:auto;margin-right:auto;width:200px;border-radius:999px;'>Fechar</button>";
 
       card.innerHTML = html;
       modalLicoes.innerHTML = "";
       modalLicoes.appendChild(card);
 
       // Eventos
-      const btnFechar = card.querySelector("button");
+      const btnProximoTri = card.querySelector("#licProximoTri");
+      if (btnProximoTri) btnProximoTri.addEventListener("click", () => abrirModalLicoes(turmaId, turmaTitulo, proxAno, proxTri));
+      const btnVoltarAtual = card.querySelector("#licVoltarAtual");
+      if (btnVoltarAtual) btnVoltarAtual.addEventListener("click", () => abrirModalLicoes(turmaId, turmaTitulo, anoAtualTri, triAtual));
+      const btnFechar = card.querySelector("#licFechar");
       function fecharModal() {
         modalLicoes.hidden = true;
         if (modalLicoes.parentNode) modalLicoes.parentNode.removeChild(modalLicoes);
