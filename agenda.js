@@ -42,6 +42,28 @@ export async function buscarDepartamentosAgenda() {
 export async function salvarDepartamentosAgenda(lista) {
   await setDoc(doc(db, "configAgenda", "departamentos"), { lista });
 }
+
+// Regras de cultos (horários e local usados pelo gerador de calendário). Ver calendario-cultos.js.
+export async function buscarRegrasCultos() {
+  const { REGRAS_CULTOS_PADRAO, REGRAS_APLICADAS_PADRAO } = await import("./calendario-cultos.js");
+  const snap = await getDoc(doc(db, "agenda_meta", "regras_cultos"));
+  const salvas = snap.exists() ? snap.data() : {};
+  return {
+    ...REGRAS_CULTOS_PADRAO,
+    ...salvas,
+    regrasAplicadas: { ...REGRAS_APLICADAS_PADRAO, ...(salvas.regrasAplicadas || {}) }
+  };
+}
+
+export async function salvarRegrasCultos(regras) {
+  await setDoc(doc(db, "agenda_meta", "regras_cultos"), {
+    cultoDominicalHora: regras.cultoDominicalHora,
+    santaCeiaHora: regras.santaCeiaHora,
+    santaCeiaLocal: regras.santaCeiaLocal,
+    consagracaoHora: regras.consagracaoHora,
+    regrasAplicadas: regras.regrasAplicadas
+  });
+}
 const DOC_MARCADOR_IMPORT = "agenda_meta/import_2026"; // evita importar 2x
 
 const MESES_PT = [

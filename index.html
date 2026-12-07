@@ -1243,6 +1243,30 @@
     text-transform: none; letter-spacing: normal; font-weight: 400; cursor: pointer;
   }
   .admin-check input { width: 16px; height: 16px; cursor: pointer; }
+  .admin-linha-campos { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; margin-bottom: 4px; }
+  .admin-form label.admin-campo-inline { display: flex; flex-direction: row; align-items: center; gap: 8px; flex: none; min-width: 0; text-transform: none !important; letter-spacing: normal !important; font-size: 13px !important; font-weight: 400 !important; color: var(--ink) !important; }
+  .admin-campo-inline input { width: 110px; padding: 8px 10px; }
+  .previa-lista { display: block; list-style: disc; padding-left: 22px; margin: 0 0 12px; }
+  .admin-regras-lista, .admin-regras-lista li { font-size: 12px; line-height: 1.5; }
+  .previa-incluir { width: 16px; height: 16px; margin: 0 8px 0 0; vertical-align: middle; accent-color: var(--azul); cursor: pointer; }
+  .previa-item.desmarcado { opacity: 0.45; }
+  .campo-erro { border-color: var(--vermelho) !important; box-shadow: 0 0 0 2px rgba(255,90,90,0.25) !important; }
+  .campo-tremer, .card-tremer { animation: tremerCampo 0.45s ease; }
+  @keyframes tremerCampo {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-8px); }
+    40% { transform: translateX(8px); }
+    60% { transform: translateX(-6px); }
+    80% { transform: translateX(6px); }
+  }
+  .previa-item { display: block; margin: 0 0 8px; font-size: 14px; color: var(--ink); line-height: 2.1; }
+  .previa-campo { display: inline-block; background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: 8px; color: var(--ink); padding: 3px 8px; font: inherit; font-size: 13px; margin: 0 2px; }
+  .previa-campo:focus { outline: none; border-color: var(--azul); }
+  .previa-campo.erro { border-color: var(--vermelho); }
+  .admin-regra-sub { margin: 0 0 8px 26px; display: flex; flex-direction: column; gap: 6px; }
+  .admin-regra-sub .admin-check { font-size: 13px; color: var(--muted); }
+  .admin-regra-sub .admin-check input:disabled { opacity: 0.4; cursor: not-allowed; }
+  #sobreposicaoBloco { margin: 6px 0 4px; }
   .admin-form-linha[hidden], .admin-outras-datas[hidden] { display: none; }
   .admin-outras-datas { display: flex; flex-direction: column; gap: 8px; }
   .outra-data-linha { display: flex; align-items: center; gap: 8px; }
@@ -2175,11 +2199,79 @@
 
 <div class="login-overlay" id="modalConfirmarDuplicar" role="dialog" aria-modal="true" aria-labelledby="confirmarDuplicarTitulo" hidden>
   <div class="login-card confirm-card">
-    <span class="pill eyebrow" id="confirmarDuplicarTitulo"><span class="dot"></span>Evento do Setor</span>
+    <span class="pill eyebrow" id="confirmarDuplicarTitulo"><span class="dot"></span>Evento do Campo</span>
     <p id="confirmarDuplicarTexto"></p>
     <div class="login-btn-row">
-      <button type="button" class="btn btn-ghost" id="btnConfirmarDuplicarNao">Não, só Setor</button>
+      <button type="button" class="btn btn-ghost" id="btnConfirmarDuplicarNao">Não, só Campo</button>
       <button type="button" class="btn btn-primary btn-gold" id="btnConfirmarDuplicarSim">Sim, duplicar</button>
+    </div>
+  </div>
+</div>
+
+<div class="login-overlay" id="modalRegrasCultos" role="dialog" aria-modal="true" aria-labelledby="regrasCultosTitulo" hidden>
+  <div class="login-card confirm-card admin-form" style="max-width:640px;max-height:88vh;overflow:auto;text-align:left;">
+    <div style="position:relative;display:flex;justify-content:center;align-items:center;min-height:40px;">
+      <span class="pill eyebrow" id="regrasCultosTitulo"><span class="dot"></span>Atualizar calendário de cultos</span>
+      <button type="button" class="btn btn-ghost" id="btnFecharRegrasCultos" style="position:absolute;right:0;top:0;">Fechar</button>
+    </div>
+    <p class="admin-agenda-info">Quais opções você deseja adicionar no calendário?</p>
+    <label class="admin-check"><input type="checkbox" id="regraSetor"> Copiar eventos do Campo para a Congregação</label>
+    <div class="admin-regra-sub">
+      <label class="admin-check"><input type="checkbox" id="regraSetorSantaCeia"> Santa Ceia</label>
+      <label class="admin-check"><input type="checkbox" id="regraSetorCongresso"> Congressos</label>
+      <label class="admin-check"><input type="checkbox" id="regraSetorPreCongresso"> Pré-Congresso Pq Florianópolis</label>
+    </div>
+    <label class="admin-check"><input type="checkbox" id="regraConsagracao"> Incluir Consagração (2º sábado) às 08:00</label>
+    <label class="admin-check"><input type="checkbox" id="regraFamilia"> Incluir Culto da Família (último domingo)</label>
+    <p><strong>Horários</strong></p>
+    <div class="admin-linha-campos">
+      <label class="admin-campo-inline">Culto na congregação
+        <input type="text" id="regraCultoDominical" placeholder="18h" maxlength="8">
+      </label>
+      <label class="admin-campo-inline">Culto de Santa Ceia da Sede
+        <input type="text" id="regraSantaCeiaHora" placeholder="18h" maxlength="8">
+      </label>
+    </div>
+    <p><strong>Período</strong></p>
+    <div class="admin-linha-campos">
+      <label class="admin-campo-inline">De
+        <input type="text" id="gerarCalendarioDe" data-data-br placeholder="dd/mm/aaaa" inputmode="numeric" maxlength="10" autocomplete="off">
+      </label>
+      <label class="admin-campo-inline">Até
+        <input type="text" id="gerarCalendarioAte" data-data-br placeholder="dd/mm/aaaa" inputmode="numeric" maxlength="10" autocomplete="off">
+      </label>
+    </div>
+    <div id="sobreposicaoBloco" hidden>
+      <label class="admin-check"><input type="checkbox" id="sobrescreverCultos"> <span id="sobreposicaoTexto"></span></label>
+    </div>
+    <p><strong>Regras</strong></p>
+    <ul class="previa-lista admin-regras-lista">
+      <li>Cultos Gerais do Campo e Santas Ceias têm prioridade e ocupam a agenda da Congregação.</li>
+      <li>Congresso Geral e pré-congresso têm prioridade sobre o grupo que corresponde.</li>
+      <li>A Santa Ceia ocorre todo 3º sábado do mês.</li>
+      <li>Consagração: 2º sábado, às 08h.</li>
+      <li>Missões: 3º domingo.</li>
+      <li>Família: último domingo do mês.</li>
+      <li>Rodízio de cultos dos departamentos ocorre nos domingos, às 18h, na ordem Crianças → Adolescentes → Jovens → Irmãs → Varões. O rodízio não avança nos domingos de Missões, Família e pré-congresso.</li>
+      <li>Horário padrão: 18h para cultos.</li>
+    </ul>
+    <p id="regrasCultosStatus" class="admin-agenda-status"></p>
+    <div class="login-btn-row">
+      <button type="button" class="btn btn-primary btn-gold" id="btnGerarCalendarioDentro">Gerar Esquema de cultos</button>
+      <button type="button" class="btn btn-ghost" id="btnSairRegrasCultos">Sair</button>
+    </div>
+  </div>
+</div>
+
+<div class="login-overlay" id="modalPreviaCalendario" role="dialog" aria-modal="true" aria-labelledby="previaCalendarioTitulo" hidden>
+  <div class="login-card confirm-card" style="max-width:680px;max-height:85vh;overflow:auto;text-align:left;">
+    <span class="pill eyebrow" id="previaCalendarioTitulo"><span class="dot"></span>Prévia do calendário de cultos</span>
+    <p id="previaCalendarioResumo"></p>
+    <div id="previaCalendarioLista"></div>
+    <p id="previaCalendarioStatus" class="admin-agenda-status"></p>
+    <div class="login-btn-row">
+      <button type="button" class="btn btn-ghost" id="btnRecusarPrevia">Voltar</button>
+      <button type="button" class="btn btn-primary btn-gold" id="btnAprovarPrevia">Aprovar e salvar</button>
     </div>
   </div>
 </div>
@@ -2280,7 +2372,7 @@
 <section id="cultos">
   <div class="wrap">
     <div class="section-head reveal">
-      <span class="pill eyebrow"><span class="dot"></span>Programação semanal</span>
+      <span class="pill eyebrow"><span class="dot"></span>Próximos cultos</span>
       <h2>Cultos, Encontros e Eventos</h2>
       <p>Nossa programação regular de cultos e estudos ao longo da semana.</p>
     </div>
@@ -2306,13 +2398,13 @@
           </div>
         </article>
         <article class="cult-card cult-laranja">
-          <span class="cult-selo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg><span>NO NOSSO SETOR</span></span>
+          <span class="cult-selo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg><span>NO NOSSO CAMPO</span></span>
           <div class="cult-linha">
             <div class="cult-hora"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><strong id="cultoCardSetorHora">—</strong></div>
             <div class="cult-data"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><div><span id="cultoCardSetorDia"></span><strong id="cultoCardSetorData">Carregando...</strong></div></div>
           </div>
           <div class="cult-rodape">
-            <div><h3 id="cultoCardSetorTitulo">Próximo evento do Setor</h3><p id="cultoCardSetorDesc">Buscando a agenda...</p></div>
+            <div><h3 id="cultoCardSetorTitulo">Próximo evento do Campo</h3><p id="cultoCardSetorDesc">Buscando a agenda...</p></div>
           </div>
         </article>
     </div>
@@ -2325,7 +2417,7 @@
     <div class="section-head reveal">
       <span class="pill eyebrow"><span class="dot"></span>Agenda 2026</span>
       <h2>Calendário de cultos e eventos</h2>
-      <p>A programação especial de cada mês, da nossa congregação e também do Setor.</p>
+      <p>A programação especial de cada mês, da nossa congregação e também do Campo.</p>
     </div>
 
     <div class="agenda-mes-seletor reveal">
@@ -2343,7 +2435,7 @@
       </div>
 
       <div class="agenda-bloco">
-        <h3 class="agenda-bloco-titulo">Agenda do Setor</h3>
+        <h3 class="agenda-bloco-titulo">Agenda do Campo</h3>
         <ul id="agendaSetorLista" class="agenda-lista">
           <li class="agenda-vazio">Carregando...</li>
         </ul>
@@ -2762,7 +2854,10 @@
 
     <section id="areaAgenda" class="portal-section">
     <h2>Agenda de Cultos e Eventos</h2>
-    <p class="admin-agenda-info">Cadastre, edite ou remova os eventos que aparecem na seção "Agenda" do site — tanto da nossa Congregação quanto do Setor.</p>
+    <p class="admin-agenda-info">Cadastre, edite ou remova os eventos que aparecem na seção "Agenda" do site — tanto da nossa Congregação quanto do Campo.</p>
+    <div class="admin-form-botoes" style="margin-bottom:16px;">
+      <button type="button" class="btn-admin" id="btnRegrasCultos">Atualizar agenda de cultos</button>
+    </div>
 
 
     <form id="formAgendaEvento" class="admin-form">
@@ -2771,7 +2866,7 @@
         <label>Agenda
           <select id="eventoEscopo" required>
             <option value="congregacao">Nossa congregação</option>
-            <option value="setor">Setor</option>
+            <option value="setor">Campo</option>
           </select>
         </label>
         <label>Tipo
@@ -2794,7 +2889,7 @@
         </label>
       </div>
       <div class="admin-congregacoes-grupo" id="linhaCongregacoesSetor" hidden>
-        <span>Congregações envolvidas (Setor)</span>
+        <span>Congregações envolvidas (Campo)</span>
         <div class="admin-congregacoes-opcoes" id="opcoesCongregacoes"></div>
         <input type="text" id="eventoCongregacaoOutra" placeholder="Nome da nova congregação" hidden>
       </div>
@@ -2829,7 +2924,7 @@
         <select id="filtroEscopo">
           <option value="todos">Todos os escopos</option>
           <option value="congregacao">Só Congregação</option>
-          <option value="setor">Só Setor</option>
+          <option value="setor">Só Campo</option>
         </select>
         <select id="filtroDepartamento">
           <option value="todos">Todos os departamentos</option>
@@ -4471,7 +4566,8 @@
     collection, getDocs, updateDoc, deleteDoc, addDoc, query, where, limit, orderBy, writeBatch, deleteField
   } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
   import { firebaseConfig } from "./firebase-config.js";
-  import { buscarTodosEventos, salvarEvento, excluirEvento, buscarDepartamentosAgenda, salvarDepartamentosAgenda, renomearCategoriaEventos } from "./agenda.js";
+  import { buscarTodosEventos, salvarEvento, excluirEvento, buscarDepartamentosAgenda, salvarDepartamentosAgenda, renomearCategoriaEventos, buscarRegrasCultos, salvarRegrasCultos } from "./agenda.js";
+  import { gerarCalendarioCultos, analisarPeriodo, proximoDomingoLivre, REGRAS_CULTOS_PADRAO, REGRAS_APLICADAS_PADRAO, DEPARTAMENTOS_CICLO } from "./calendario-cultos.js";
   // Mesma URL da tag <script> abaixo: assim o aluno.js carrega uma única vez (senão, as ações ficam duplicadas)
   import { abrirSolicitarRevistaComo, abrirMeuPedidoComo, temPedidoRevistaComo } from "./aluno.js?v=20261118";
   import { gerarCapaDoPdf, gerarPaginasDoPdf, baixarRevistaDoDrive } from "./leitor-revista.js?v=20261118";
@@ -13902,7 +13998,7 @@
 
         const tag = document.createElement("span");
         tag.className = `admin-agenda-item-tag ${ev.escopo}`;
-        tag.textContent = ev.escopo === "congregacao" ? "Congregação" : "Setor";
+        tag.textContent = ev.escopo === "congregacao" ? "Congregação" : "Campo";
 
         const titulo = document.createElement("span");
         titulo.textContent = ev.titulo + (ev.hora ? ` — ${ev.hora}` : "");
@@ -13934,7 +14030,7 @@
         if (ev.duplicadoDoSetor) {
           const dup = document.createElement("span");
           dup.className = "admin-agenda-item-dup";
-          dup.textContent = "🔗 Adicionado automaticamente a partir de um evento do Setor";
+          dup.textContent = "🔗 Adicionado automaticamente a partir de um evento do Campo";
           corpo.appendChild(dup);
         }
 
@@ -14009,7 +14105,7 @@
       if (ehSetor) {
         congregacoesSetor = lerCongregacoesSetorSelecionadas();
         if (congregacoesSetor.length === 0) {
-          alert("Selecione ao menos uma congregação envolvida no evento do Setor.");
+          alert("Selecione ao menos uma congregação envolvida no evento do Campo.");
           return;
         }
       }
@@ -14026,7 +14122,7 @@
       let duplicarNaCongregacao = false;
       if (ehEventoNovo && envolvePqFlorianopolis) {
         duplicarNaCongregacao = await confirmarDuplicarNaCongregacao(
-          `Este evento do Setor envolve a Congregação ${CONGREGACAO_LOCAL}. Deseja adicioná-lo também na Agenda da nossa Congregação?`
+          `Este evento do Campo envolve a Congregação ${CONGREGACAO_LOCAL}. Deseja adicioná-lo também na Agenda da nossa Congregação?`
         );
       }
 
@@ -14075,6 +14171,383 @@
     });
 
     btnCancelar.addEventListener("click", limparFormulario);
+
+    // ----- Regras de cultos: opções de geração -> De/Até -> (sobreposição?) -> prévia -> aprovar ou recusar -----
+    const MESES_NOME = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+    const DIAS_NOME = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
+    const modalRegrasCultos = document.getElementById("modalRegrasCultos");
+    const modalPreviaCalendario = document.getElementById("modalPreviaCalendario");
+    const regrasStatus = document.getElementById("regrasCultosStatus");
+    const previaStatus = document.getElementById("previaCalendarioStatus");
+    const campoRegra = (id) => document.getElementById(id);
+    const formatoHora = /^\d{1,2}(h|:\d{2}|h\d{2})$/i;
+    // Opções marcáveis (checkbox) -> chave em regrasAplicadas. As regras fixas (Santa Ceia 3º sábado,
+    // Missões 3º domingo, rodízio) não têm checkbox e seguem sempre valendo.
+    const OPCOES_GERACAO = {
+      setor: "regraSetor",
+      setorSantaCeia: "regraSetorSantaCeia",
+      setorCongresso: "regraSetorCongresso",
+      setorPreCongresso: "regraSetorPreCongresso",
+      consagracao: "regraConsagracao",
+      familia: "regraFamilia"
+    };
+    const SUBOPCOES_SETOR = ["setorSantaCeia", "setorCongresso", "setorPreCongresso"];
+    let regrasCarregadas = REGRAS_CULTOS_PADRAO;
+    let propostasGeradas = [];
+    let idsParaSubstituir = [];
+
+    const abrirOverlay = (el) => { el.hidden = false; requestAnimationFrame(() => el.classList.add("is-open")); };
+    const fecharOverlay = (el) => { el.classList.remove("is-open"); el.hidden = true; };
+    const pad2 = (n) => String(n).padStart(2, "0");
+    const hojeIsoLocal = () => {
+      const d = new Date();
+      return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+    };
+    const isoParaBr = (iso) => { const [a, m, d] = iso.split("-"); return `${d}/${m}/${a}`; };
+
+    // Até no máximo 12 meses depois de "De" e nunca depois de dezembro do próximo ano.
+    function limiteAte(de) {
+      const [a, m, d] = de.split("-").map(Number);
+      const mais12 = new Date(a, m - 1 + 12, d);
+      const isoMais12 = `${mais12.getFullYear()}-${pad2(mais12.getMonth() + 1)}-${pad2(mais12.getDate())}`;
+      const fimProximoAno = `${Number(hojeIsoLocal().slice(0, 4)) + 1}-12-31`;
+      return isoMais12 < fimProximoAno ? isoMais12 : fimProximoAno;
+    }
+
+    // Data inválida (ex.: 29/02/2027): campo fica vermelho e o modal treme.
+    function marcarDataInvalida(campo) {
+      campo.classList.remove("campo-erro", "campo-tremer");
+      void campo.offsetWidth;
+      campo.classList.add("campo-erro", "campo-tremer");
+      const card = modalRegrasCultos.querySelector(".login-card");
+      card.classList.remove("card-tremer");
+      void card.offsetWidth;
+      card.classList.add("card-tremer");
+    }
+    function limparErroData(campo) { campo.classList.remove("campo-erro", "campo-tremer"); }
+    ["gerarCalendarioDe", "gerarCalendarioAte"].forEach((id) => {
+      const campo = campoRegra(id);
+      campo.addEventListener("input", () => limparErroData(campo));
+      campo.addEventListener("change", () => {
+        if (campo.value.trim().length === 10 && !lerDataIso(campo)) marcarDataInvalida(campo);
+      });
+    });
+    modalRegrasCultos.querySelector(".login-card").addEventListener("animationend", (e) => {
+      if (e.target.classList.contains("card-tremer")) e.target.classList.remove("card-tremer");
+    });
+    campoRegra("gerarCalendarioDe").addEventListener("change", verificarSobreposicao);
+
+    // Subitens do Setor só fazem sentido com "Copiar eventos do Setor" marcado.
+    function atualizarSubitensSetor() {
+      const ligado = campoRegra("regraSetor").checked;
+      SUBOPCOES_SETOR.forEach((chave) => { campoRegra(OPCOES_GERACAO[chave]).disabled = !ligado; });
+    }
+    campoRegra("regraSetor").addEventListener("change", atualizarSubitensSetor);
+
+    function preencherFormulario(r) {
+      campoRegra("regraCultoDominical").value = r.cultoDominicalHora;
+      campoRegra("regraSantaCeiaHora").value = r.santaCeiaHora;
+      Object.entries(OPCOES_GERACAO).forEach(([chave, id]) => {
+        campoRegra(id).checked = r.regrasAplicadas[chave] !== false;
+      });
+      atualizarSubitensSetor();
+    }
+
+    function lerRegrasDoFormulario() {
+      const regrasAplicadas = { ...REGRAS_APLICADAS_PADRAO };
+      Object.entries(OPCOES_GERACAO).forEach(([chave, id]) => {
+        regrasAplicadas[chave] = campoRegra(id).checked;
+      });
+      return {
+        cultoDominicalHora: campoRegra("regraCultoDominical").value.trim(),
+        santaCeiaHora: campoRegra("regraSantaCeiaHora").value.trim(),
+        santaCeiaLocal: regrasCarregadas.santaCeiaLocal,
+        consagracaoHora: regrasCarregadas.consagracaoHora,
+        regrasAplicadas
+      };
+    }
+
+    // Aviso logo abaixo do De: se já há cultos a partir dessa data, pergunta se deve sobrescrever.
+    async function verificarSobreposicao() {
+      const bloco = campoRegra("sobreposicaoBloco");
+      const de = lerDataIso(campoRegra("gerarCalendarioDe"));
+      campoRegra("sobrescreverCultos").checked = false;
+      if (!de) { bloco.hidden = true; return; }
+      try {
+        const existentes = await buscarTodosEventos();
+        const analise = analisarPeriodo({ de, ate: "9999-12-31", existentes });
+        if (!analise.ultimoCulto) { bloco.hidden = true; return; }
+        campoRegra("sobreposicaoTexto").textContent =
+          `Agenda com cultos programados até ${isoParaBr(analise.ultimoCulto)}, deseja sobrescrever os cultos?`;
+        bloco.hidden = false;
+      } catch (err) {
+        console.error(err);
+        bloco.hidden = true;
+      }
+    }
+
+    function erroRegras(regras) {
+      if (!formatoHora.test(regras.cultoDominicalHora) || !formatoHora.test(regras.santaCeiaHora)) {
+        return "Horários no formato 18h, 18:00 ou 08h30.";
+      }
+      return null;
+    }
+
+    document.getElementById("btnRegrasCultos").addEventListener("click", async () => {
+      regrasStatus.textContent = "Carregando...";
+      abrirOverlay(modalRegrasCultos);
+      try {
+        regrasCarregadas = await buscarRegrasCultos();
+        preencherFormulario(regrasCarregadas);
+      } catch (err) {
+        preencherFormulario(REGRAS_CULTOS_PADRAO);
+        console.error(err);
+      }
+      // Sugestão: primeiro domingo depois da última programação; Até = De + 12 meses (limite)
+      try {
+        const existentes = await buscarTodosEventos(true);
+        const de = proximoDomingoLivre({ hoje: hojeIsoLocal(), existentes });
+        campoRegra("gerarCalendarioDe").value = isoParaBr(de);
+        campoRegra("gerarCalendarioAte").value = isoParaBr(limiteAte(de));
+        await verificarSobreposicao();
+        regrasStatus.textContent = "";
+      } catch (err) {
+        regrasStatus.textContent = "Não foi possível carregar a agenda agora.";
+        console.error(err);
+      }
+    });
+
+    document.getElementById("btnFecharRegrasCultos").addEventListener("click", () => fecharOverlay(modalRegrasCultos));
+    document.getElementById("btnSairRegrasCultos").addEventListener("click", () => fecharOverlay(modalRegrasCultos));
+    document.getElementById("btnGerarCalendarioDentro").addEventListener("click", () => iniciarGeracao(false));
+
+    async function iniciarGeracao(sobrescrever) {
+      const regras = lerRegrasDoFormulario();
+      const erro = erroRegras(regras);
+      if (erro) { regrasStatus.textContent = erro; return; }
+      const hoje = hojeIsoLocal();
+      const de = lerDataIso(campoRegra("gerarCalendarioDe"));
+      const ate = lerDataIso(campoRegra("gerarCalendarioAte"));
+      const campoDe = campoRegra("gerarCalendarioDe");
+      const campoAte = campoRegra("gerarCalendarioAte");
+      if (!de) { marcarDataInvalida(campoDe); regrasStatus.textContent = "Data De inválida. Use dd/mm/aaaa, por exemplo 01/01/2027."; return; }
+      if (de < hoje) { marcarDataInvalida(campoDe); regrasStatus.textContent = "A data De não pode ser antes de hoje."; return; }
+      if (!ate) { marcarDataInvalida(campoAte); regrasStatus.textContent = "Data Até inválida. Use dd/mm/aaaa, por exemplo 31/03/2027."; return; }
+      if (ate < de) { marcarDataInvalida(campoAte); regrasStatus.textContent = "A data Até não pode ser antes da data De."; return; }
+      const max = limiteAte(de);
+      if (ate > max) { marcarDataInvalida(campoAte); regrasStatus.textContent = `A data Até pode ir no máximo até ${isoParaBr(max)}.`; return; }
+
+      regrasStatus.textContent = "Verificando a agenda...";
+      try {
+        const existentes = await buscarTodosEventos(true);
+        const analise = analisarPeriodo({ de, ate, existentes });
+        let paraGerar = existentes;
+        idsParaSubstituir = [];
+        if (analise.cultosNoPeriodo.length) {
+          if (!campoRegra("sobrescreverCultos").checked) {
+            regrasStatus.textContent = `Já há cultos entre ${isoParaBr(de)} e ${isoParaBr(ate)}. Marque "sobrescrever" ou escolha outro De.`;
+            return;
+          }
+          idsParaSubstituir = analise.cultosNoPeriodo.map((e) => e.id);
+          paraGerar = existentes.filter((e) => !idsParaSubstituir.includes(e.id));
+        }
+        const { propostas, ignorados } = gerarCalendarioCultos({ de, ate, existentes: paraGerar, regras });
+        propostasGeradas = propostas;
+        renderizarPrevia(propostas, de, ate);
+        regrasStatus.textContent = "";
+        fecharOverlay(modalRegrasCultos);
+        abrirOverlay(modalPreviaCalendario);
+      } catch (err) {
+        regrasStatus.textContent = "Não foi possível calcular o calendário agora.";
+        console.error(err);
+      }
+    }
+
+    // Rodízio: ao trocar o culto de um domingo do rodízio por outro nome (ex.: "Culto de confraternização"),
+    // os departamentos seguintes descem uma posição na ordem, e o último sai da sequência.
+    function recalcularRodizioParaBaixo(propostas, p) {
+      const rodizio = propostas
+        .filter((q) => q.origem === "rodizio")
+        .sort((x, y) => x.dataInicio.localeCompare(y.dataInicio));
+      const i = rodizio.indexOf(p);
+      if (i < 0) return;
+      let carregado = { titulo: p.titulo, categoria: p.categoria };
+      for (let k = i + 1; k < rodizio.length; k++) {
+        const atual = { titulo: rodizio[k].titulo, categoria: rodizio[k].categoria };
+        rodizio[k].titulo = carregado.titulo;
+        rodizio[k].categoria = carregado.categoria;
+        carregado = atual;
+      }
+    }
+
+    let avisoPrevia = "";
+    function renderizarPrevia(propostas, de, ate) {
+      const lista = document.getElementById("previaCalendarioLista");
+      lista.innerHTML = "";
+      propostas.sort((x, y) => x.dataInicio.localeCompare(y.dataInicio));
+      const criarCampo = (valor, classe, largura) => {
+        const i = document.createElement("input");
+        i.type = "text";
+        i.value = valor;
+        i.className = `previa-campo ${classe}`;
+        i.style.width = largura;
+        i.autocomplete = "off";
+        return i;
+      };
+      let chaveAtual = "";
+      let ul = null;
+      propostas.forEach((p) => {
+        const [a, m, d] = p.dataInicio.split("-").map(Number);
+        const chave = `${a}-${m}`;
+        if (chave !== chaveAtual) {
+          chaveAtual = chave;
+          const h = document.createElement("h4");
+          h.textContent = `${MESES_NOME[m - 1]}/${a}`;
+          lista.appendChild(h);
+          ul = document.createElement("ul");
+          ul.className = "previa-lista";
+          lista.appendChild(ul);
+        }
+        const li = document.createElement("li");
+        li.className = "previa-item";
+        const dia = DIAS_NOME[new Date(a, m - 1, d).getDay()];
+
+        // Data: dd/mm. Se a data já tem um culto do rodízio, os dois trocam de lugar.
+        const inpData = criarCampo(`${pad2(d)}/${pad2(m)}`, "previa-data", "72px");
+        inpData.addEventListener("change", () => {
+          const r = /^(\d{1,2})\/(\d{1,2})$/.exec(inpData.value.trim());
+          const dd = r ? Number(r[1]) : 0;
+          const mm = r ? Number(r[2]) : 0;
+          const valido = r && mm >= 1 && mm <= 12 && dd >= 1 && dd <= new Date(a, mm, 0).getDate();
+          if (!valido) {
+            inpData.classList.add("erro");
+            previaStatus.textContent = "Data inválida. Use dd/mm, por exemplo 03/01.";
+            return;
+          }
+          const novaIso = `${a}-${pad2(mm)}-${pad2(dd)}`;
+          const ocupante = propostas.find((q) => q !== p && q.dataInicio === novaIso);
+          if (ocupante) {
+            if (p.origem !== "rodizio" || ocupante.origem !== "rodizio") {
+              inpData.classList.add("erro");
+              previaStatus.textContent = "Essa data já tem um culto fixo. Escolha outra data.";
+              return;
+            }
+            ocupante.dataInicio = p.dataInicio;
+            ocupante.dataFim = p.dataInicio;
+          }
+          p.dataInicio = novaIso;
+          p.dataFim = novaIso;
+          renderizarPrevia(propostas, de, ate);
+        });
+
+        // Título: nome de departamento segue o rodízio; outro nome vira culto avulso e empurra o rodízio.
+        const inpTitulo = criarCampo(p.titulo, "previa-titulo", "200px");
+        inpTitulo.addEventListener("change", () => {
+          const v = inpTitulo.value.trim();
+          if (!v) { inpTitulo.value = p.titulo; return; }
+          const dep = DEPARTAMENTOS_CICLO.find((x) => x.titulo === v);
+          if (p.origem === "rodizio" && !dep) {
+            recalcularRodizioParaBaixo(propostas, p);
+            p.origem = "manual";
+            p.categoria = null;
+            avisoPrevia = "Rodízio recalculado a partir deste culto.";
+          } else if (dep) {
+            p.categoria = dep.categoria;
+          }
+          p.titulo = v;
+          renderizarPrevia(propostas, de, ate);
+        });
+
+        // Horário
+        const inpHora = criarCampo(p.hora, "previa-hora", "64px");
+        inpHora.addEventListener("change", () => {
+          const v = inpHora.value.trim();
+          if (!formatoHora.test(v)) {
+            inpHora.classList.add("erro");
+            previaStatus.textContent = "Horário no formato 18h, 18:00 ou 08h30.";
+            return;
+          }
+          p.hora = v;
+        });
+
+        const spanDia = document.createElement("span");
+        spanDia.textContent = `(${dia}):`;
+        const spanHora = document.createElement("span");
+        spanHora.textContent = ", às";
+
+        // Caixa de seleção: desmarcada, o culto não é salvo (ex.: sem Consagração em 09/01)
+        const chkIncluir = document.createElement("input");
+        chkIncluir.type = "checkbox";
+        chkIncluir.className = "previa-incluir";
+        chkIncluir.checked = p.incluir !== false;
+        chkIncluir.title = "Incluir este culto ao aprovar";
+        chkIncluir.addEventListener("change", () => {
+          p.incluir = chkIncluir.checked;
+          renderizarPrevia(propostas, de, ate);
+        });
+        li.classList.toggle("desmarcado", p.incluir === false);
+
+        li.append(chkIncluir, " ", inpData, " ", spanDia, " ", inpTitulo, spanHora, " ", inpHora);
+        ul.appendChild(li);
+      });
+
+      const substituicao = idsParaSubstituir.length
+        ? `Ao aprovar, ${idsParaSubstituir.length} culto(s) existente(s) neste período serão substituídos.`
+        : "";
+      previaStatus.textContent = avisoPrevia || substituicao;
+      avisoPrevia = "";
+      document.getElementById("previaCalendarioResumo").textContent =
+        `${propostas.filter((p) => p.incluir !== false).length} culto(s) gerados de ${isoParaBr(de)} até ${isoParaBr(ate)}.`;
+      const incluidos = propostas.filter((p) => p.incluir !== false).length;
+      document.getElementById("btnAprovarPrevia").disabled = incluidos === 0 && idsParaSubstituir.length === 0;
+    }
+
+    // Voltar: fecha a prévia e reabre as regras com os campos do jeito que estavam.
+    document.getElementById("btnRecusarPrevia").addEventListener("click", () => {
+      propostasGeradas = [];
+      idsParaSubstituir = [];
+      fecharOverlay(modalPreviaCalendario);
+      abrirOverlay(modalRegrasCultos);
+    });
+
+    document.getElementById("btnAprovarPrevia").addEventListener("click", async () => {
+      if (!propostasGeradas.length && !idsParaSubstituir.length) return;
+      const btn = document.getElementById("btnAprovarPrevia");
+      btn.disabled = true;
+      previaStatus.textContent = "Salvando...";
+      let salvos = 0;
+      try {
+        await salvarRegrasCultos(lerRegrasDoFormulario());
+        while (idsParaSubstituir.length) {
+          await excluirEvento(idsParaSubstituir[0]);
+          idsParaSubstituir.shift();
+        }
+        while (propostasGeradas.length) {
+          const p = propostasGeradas[0];
+          if (p.incluir !== false) await salvarEvento({
+            id: null,
+            escopo: p.escopo,
+            tipo: p.tipo,
+            categoria: p.categoria,
+            dataInicio: p.dataInicio,
+            dataFim: p.dataFim,
+            hora: p.hora,
+            titulo: p.titulo,
+            observacao: p.observacao || ""
+          });
+          propostasGeradas.shift();
+          salvos++;
+        }
+        fecharOverlay(modalPreviaCalendario);
+        recarregarLista();
+      } catch (err) {
+        previaStatus.textContent = `Salvos ${salvos} culto(s) nesta rodada. Erro ao salvar o restante; gere a prévia de novo para continuar.`;
+        console.error(err);
+        btn.disabled = false;
+        recarregarLista();
+      }
+    });
+
     filtroEscopo.addEventListener("change", aplicarFiltrosERenderizar);
     filtroDepartamento.addEventListener("change", aplicarFiltrosERenderizar);
     filtroDataInicio.addEventListener("change", aplicarFiltrosERenderizar);
