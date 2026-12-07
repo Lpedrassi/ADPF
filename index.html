@@ -454,8 +454,21 @@
   .sala-professores-titulo { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
   .sala-professores-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: 8px; margin-bottom: 4px; font-size: 13px; }
   .sala-professores-remover { background: transparent; border: none; color: var(--vermelho); cursor: pointer; font-size: 14px; line-height: 1; }
+  .sala-papel-select { margin-left: auto; margin-right: 8px; width: auto; font-size: 12px; padding: 2px 6px; }  .sala-ausencia-item { display: flex; align-items: center; gap: 8px; margin: -2px 0 6px 22px; padding: 5px 10px; font-size: 12px; color: var(--muted); border-left: 2px solid var(--laranja); }
+  .sala-ausencia-item span { flex: 1; }
+  .sala-ausencia-item input { width: 16px; height: 16px; cursor: pointer; accent-color: var(--laranja); }
+  .sala-ausencia-editar { background: transparent; border: none; cursor: pointer; font-size: 13px; line-height: 1; padding: 2px 4px; }
   .sala-professores-checkbox-linha { display: flex; align-items: center; gap: 6px; padding: 4px 0; font-size: 13px; }
   .sala-professores-checkbox-linha input { width: auto; }
+  #poolModalCorpo input[type="text"], #poolModalCorpo select.admin-perfis-item-select {
+    display: block; width: 100%; box-sizing: border-box; margin-top: 8px;
+    background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: 8px; color: var(--ink);
+    padding: 9px 12px; font-size: 14px; font-family: inherit;
+  }
+  #poolModalCorpo input[type="text"]:focus, #poolModalCorpo select:focus { outline: none; border-color: var(--azul); }
+  #poolModalCorpo .pool-linha-datas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  #poolModalCorpo .pool-linha-datas input { margin-top: 8px; }
+  #poolModalCorpo .sala-professores-checkbox-linha { font-size: 14px; color: var(--ink); }
   .escala-linha { display: grid; grid-template-columns: 100px 1fr 1fr 190px; gap: 8px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--border-strong); font-size: 13px; }
   .escala-linha.escala-header { font-weight: 700; color: var(--muted); font-size: 11px; text-transform: uppercase; }
   .perfil-readonly { opacity: 0.65; cursor: not-allowed; }
@@ -1250,6 +1263,17 @@
   .admin-regras-lista, .admin-regras-lista li { font-size: 12px; line-height: 1.5; }
   .previa-incluir { width: 16px; height: 16px; margin: 0 8px 0 0; vertical-align: middle; accent-color: var(--azul); cursor: pointer; }
   .previa-item.desmarcado { opacity: 0.45; }
+  .rodizio-sala { margin-bottom: 12px; padding: 10px 14px; border: 1px solid var(--border-strong); border-radius: 12px; }
+  .rodizio-sala h4 { margin: 0 0 6px; font-size: 14px; }
+  .rodizio-mes-titulo { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--dourado); margin: 12px 0 2px; }
+  .rodizio-previa-linha { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 0; border-bottom: 1px solid var(--border); }
+  .rodizio-previa-data { min-width: 92px; font-weight: 700; font-size: 13px; }
+  .rodizio-previa-linha select { min-width: 190px; padding: 6px 10px; background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: 8px; color: var(--ink); font-size: 13px; font-family: inherit; }
+  .rodizio-previa-antes { font-size: 12px; color: var(--muted); }
+  .rodizio-previa-aviso { font-size: 12px; color: var(--dourado); }
+  .rodizio-confirma { margin: 12px 0; padding: 14px; border: 1px solid var(--dourado); border-radius: 12px; }
+  .rodizio-confirma[hidden] { display: none; }
+  .rodizio-confirma-botoes { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; align-items: flex-end; }
   .campo-erro { border-color: var(--vermelho) !important; box-shadow: 0 0 0 2px rgba(255,90,90,0.25) !important; }
   .campo-tremer, .card-tremer { animation: tremerCampo 0.45s ease; }
   @keyframes tremerCampo {
@@ -1631,6 +1655,7 @@
   .cal-dia:hover { border-color: var(--azul); }
   .cal-dia.is-hoje { border-color: var(--laranja); }
   .cal-dia.is-sel { background: var(--azul); color: #fff; }
+  .cal-dia:disabled { opacity: 0.3; cursor: not-allowed; border-color: transparent; }
   .cal-rodape { display: flex; justify-content: space-between; margin-top: 10px; }
   /* Relatório da Sala: cores em degradê escuro (menos vibrantes) */
   .rel-card, .rel-linha { background: linear-gradient(160deg, #16181f 0%, #0d0e14 100%); }
@@ -2263,6 +2288,51 @@
   </div>
 </div>
 
+<div class="login-overlay" id="modalPreviaRodizio" role="dialog" aria-modal="true" aria-labelledby="previaRodizioTitulo" hidden>
+  <div class="login-card confirm-card admin-form" style="max-width:760px;max-height:88vh;overflow:auto;text-align:left;">
+    <span class="pill eyebrow" id="previaRodizioTitulo" style="align-self:center;"><span class="dot"></span>Prévia da escala de professores</span>
+    <p id="previaRodizioResumo" class="admin-agenda-info"></p>
+    <div id="previaRodizioLista"></div>
+    <div id="previaRodizioConfirma" class="rodizio-confirma" hidden>
+      <p id="previaRodizioConfirmaTexto" style="white-space:pre-line;margin:0 0 12px;"></p>
+      <div class="rodizio-confirma-botoes">
+        <button type="button" class="btn btn-ghost" id="btnRodizioCancelar">Cancelar</button>
+        <button type="button" class="btn btn-ghost" id="btnRodizioJa">Sim, atualizar desde já</button>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:4px;">
+          <span style="font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--dourado);">Recomendado</span>
+          <button type="button" class="btn btn-primary btn-gold" id="btnRodizioProximo" style="border:2px solid var(--dourado);display:flex;flex-direction:column;align-items:center;">
+            <span>Sim, mas a partir do próximo domingo</span>
+            <span id="previaRodizioProximoData" style="font-size:11px;font-weight:400;"></span>
+          </button>
+        </div>
+      </div>
+    </div>
+    <p id="previaRodizioStatus" class="admin-agenda-status"></p>
+    <div class="login-btn-row">
+      <button type="button" class="btn btn-ghost" id="btnVoltarPreviaRodizio">Voltar</button>
+      <button type="button" class="btn btn-primary btn-gold" id="btnAprovarPreviaRodizio">Aprovar e salvar</button>
+    </div>
+  </div>
+</div>
+
+<div class="login-overlay" id="modalDuplaVerificacao" role="dialog" aria-modal="true" aria-labelledby="duplaVerificacaoTitulo" hidden>
+  <div class="login-card confirm-card" style="max-width:600px;text-align:left;">
+    <span class="pill eyebrow" id="duplaVerificacaoTitulo"><span class="dot"></span>Confirmar alteração da escala</span>
+    <p id="duplaVerificacaoTexto" style="white-space:pre-line;margin-top:14px;"></p>
+    <div class="login-btn-row" style="flex-wrap:wrap;justify-content:flex-end;align-items:flex-end;">
+      <button type="button" class="btn btn-ghost" id="btnDuplaCancelar">Cancelar</button>
+      <button type="button" class="btn btn-ghost" id="btnDuplaJa">Sim, atualizar desde já</button>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:4px;">
+        <span style="font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--dourado);">Recomendado</span>
+        <button type="button" class="btn btn-primary btn-gold" id="btnDuplaProximo" style="border:2px solid var(--dourado);box-shadow:0 0 0 3px rgba(227,179,65,.35);display:flex;flex-direction:column;align-items:center;">
+          <span>Sim, mas a partir do próximo domingo</span>
+          <span id="duplaProximoData" style="font-size:11px;font-weight:400;"></span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="login-overlay" id="modalPreviaCalendario" role="dialog" aria-modal="true" aria-labelledby="previaCalendarioTitulo" hidden>
   <div class="login-card confirm-card" style="max-width:680px;max-height:85vh;overflow:auto;text-align:left;">
     <span class="pill eyebrow" id="previaCalendarioTitulo"><span class="dot"></span>Prévia do calendário de cultos</span>
@@ -2272,6 +2342,39 @@
     <div class="login-btn-row">
       <button type="button" class="btn btn-ghost" id="btnRecusarPrevia">Voltar</button>
       <button type="button" class="btn btn-primary btn-gold" id="btnAprovarPrevia">Aprovar e salvar</button>
+    </div>
+  </div>
+</div>
+
+<div class="login-overlay" id="modalRodizioSala" role="dialog" aria-modal="true" aria-labelledby="rodizioSalaTitulo" hidden>
+  <div class="login-card confirm-card admin-form" style="max-width:640px;max-height:88vh;overflow:auto;text-align:left;">
+    <div style="position:relative;display:flex;justify-content:center;align-items:center;min-height:40px;">
+      <span class="pill eyebrow" id="rodizioSalaTitulo"><span class="dot"></span>Gerar escala de professores</span>
+      <button type="button" class="btn btn-ghost" id="btnFecharRodizioSala" style="position:absolute;right:0;top:0;">Fechar</button>
+    </div>
+    <p class="admin-agenda-info">Marque os professores que entram no rodízio de cada sala e defina o período.</p>
+    <p><strong>Período</strong></p>
+    <div class="admin-linha-campos">
+      <label class="admin-campo-inline">De
+        <input type="text" id="rodizioDe" data-data-br data-cal-min-hoje placeholder="dd/mm/aaaa" inputmode="numeric" maxlength="10" autocomplete="off">
+      </label>
+      <label class="admin-campo-inline">Até
+        <input type="text" id="rodizioAte" data-data-br data-cal-min="rodizioDe" data-cal-mes-de="rodizioDe" placeholder="dd/mm/aaaa" inputmode="numeric" maxlength="10" autocomplete="off">
+      </label>
+    </div>
+    <p><strong>Salas e professores</strong></p>
+    <div id="rodizioSalasLista"></div>
+    <p><strong>Regras</strong></p>
+    <ul class="previa-lista admin-regras-lista">
+      <li>Cada sala tem o seu rodízio: os professores marcados dão aula na ordem em que aparecem na lista.</li>
+      <li>Quando um professor está ausente em uma data, a aula dessa data passa para o próximo professor da ordem.</li>
+      <li>O rodízio continua a partir do professor que assumiu a aula, sem alterar a ordem dos demais.</li>
+      <li>Quando o professor ausente volta, o rodízio segue normalmente na ordem, sem compensação.</li>
+      <li>As ausências são registradas em Professores por turma, pelo botão Ausência de professor.</li>
+    </ul>
+    <p id="rodizioSalaStatus" class="admin-agenda-status"></p>
+    <div class="login-btn-row">
+      <button type="button" class="btn btn-primary btn-gold" id="btnGerarRodizio">Gerar</button>
     </div>
   </div>
 </div>
@@ -3935,6 +4038,9 @@
 
     <div id="canvaSalaExtra" class="canva-sanfona-conteudo">
       <p class="admin-agenda-info">Monte o rodízio de professores: escolha o Trimestre e o Mês, e defina quem dá aula em cada Sala, Domingo a Domingo.</p>
+      <div style="display:flex;justify-content:flex-end;margin-bottom:12px;">
+        <button type="button" id="btnCriarRodizioSala" class="btn-admin">Criar rodízio de sala</button>
+      </div>
       <div class="admin-form-linha escala-filtro-linha">
         <div class="escala-filtro">
           <span class="escala-filtro-rotulo">Ano</span>
@@ -4506,7 +4612,7 @@
 
 <div class="login-overlay" id="poolModal" role="dialog" aria-modal="true" aria-labelledby="poolModalTitulo" hidden>
   <div class="login-card">
-    <span class="pill eyebrow"><span class="dot"></span>Professores por Turma</span>
+    <span class="pill eyebrow"><span class="dot"></span><span id="poolModalPilula">Adicionar professor</span></span>
     <h3 id="poolModalTitulo" style="margin:12px 0 0;"></h3>
     <div id="poolModalCorpo" style="margin-top:14px;"></div>
     <div class="login-btn-row">
@@ -9204,6 +9310,41 @@
   // Escola Bíblica Dominical e escolhe o Professor responsável por cada
   // uma. A atribuição fica valendo até ser trocada manualmente aqui.
   // =================================================================
+  // Recesso da EBD (1.4 seção 11): helpers no nível do módulo, para serem usados também pela prévia do rodízio
+  let recessosCache = [];
+  // Datas de recesso que valem para uma sala
+  function recessosDaSala(salaId) {
+    const datas = new Set();
+    recessosCache.forEach((r) => {
+      if (r.escopo === "todas" || (Array.isArray(r.salasIds) && r.salasIds.includes(salaId))) datas.add(r.data);
+    });
+    return datas;
+  }
+  // Texto da observação do domingo de recesso: a volta é o domingo seguinte
+  function textoRetornoRecesso(iso) {
+    const [a, m, d] = iso.split("-").map(Number);
+    const volta = new Date(a, m - 1, d + 7);
+    const dd = String(volta.getDate()).padStart(2, "0");
+    const mm = String(volta.getMonth() + 1).padStart(2, "0");
+    return "Recesso da EBD. Retorno em " + dd + "/" + mm + "/" + volta.getFullYear();
+  }
+
+  // Tipo do recesso de uma sala num domingo: "coletivo" (toda a EBD) ou "turma" (só esta sala). Null se não há recesso.
+  function tipoRecessoDe(salaId, data) {
+    const r = recessosCache.find((x) => x.data === data && (x.escopo === "todas" || (Array.isArray(x.salasIds) && x.salasIds.includes(salaId))));
+    if (!r) return null;
+    return r.escopo === "todas" ? "coletivo" : "turma";
+  }
+  // Texto para mostrar a escala de um domingo (chamada, card, lições e grade)
+  function textoEscalaParaExibir(e) {
+    if (e.recesso !== true) return e.professorNome || "";
+    if (e.recessoTipo === "coletivo") {
+      const [a, m, d] = String(e.data || "").split("-");
+      return "Domingo " + d + "/" + m + "/" + a + " · recesso da EBD";
+    }
+    return "Recesso desta turma";
+  }
+
   function iniciarGerenciarSalas() {
     const grid = document.querySelector("#areaCadastroSalas .professor-canvas-grid");
     if (!grid) return;
@@ -9284,6 +9425,7 @@
     async function carregarSalas() {
       listaTurmaEl.innerHTML = "Carregando...";
       listaProfEl.innerHTML = "Carregando...";
+      await carregarRecessos();
       try {
         const [salasSnap, usuariosSnap] = await Promise.all([
           getDocs(collection(db, "salas")),
@@ -9687,12 +9829,19 @@
     // A sequência continua de onde estava: quem estaria escalado em efetivoEm mantém o lugar
     // (ou, se saiu, passa a vez para o próximo que continua no pool).
     async function aplicarNovoPool(sala, novaLista, efetivoEm, mapa) {
+      // BD-015 (professores[].papel): todo professor do pool tem papel "principal" ou "secundario" naquela sala
+      novaLista = novaLista.map((p) => {
+        const item = { uid: p.uid, nome: p.nome, papel: p.papel === "secundario" ? "secundario" : "principal" };
+        if (Number.isFinite(p.prioridade)) item.prioridade = p.prioridade;
+        return item;
+      });
       const atual = nomesProfessoresDaSala(sala);
       const cicloAntigo = {
         desde: sala.escalaCiclo ? sala.escalaCiclo.desde : null,
         inicioIdx: sala.escalaCiclo ? sala.escalaCiclo.inicioIdx : 0
       };
-      const pAntes = professorNoCiclo(atual, cicloAntigo, efetivoEm);
+      const simAntes = escalaSimulada(atual, cicloAntigo, sala.ausencias || [], efetivoEm, recessosDaSala(sala.id)).find((g) => g.data === efetivoEm);
+      const pAntes = simAntes ? simAntes.prof : professorNoCiclo(atual, cicloAntigo, efetivoEm);
       let inicioIdx = 0;
       if (pAntes) {
         const i0 = atual.findIndex((p) => p.uid === pAntes.uid);
@@ -9705,6 +9854,14 @@
       }
       const ciclo = { desde: efetivoEm, inicioIdx: inicioIdx };
 
+      // Reprogramação geral: calcula todas as salas antes de gravar. Conflito sem principal único impede a mudança.
+      const salaNova = Object.assign({}, sala, { professores: novaLista, escalaCiclo: ciclo });
+      const listaNova = salasCache.some((s) => s.id === sala.id) ? salasCache.map((s) => (s.id === sala.id ? salaNova : s)) : salasCache.concat([salaNova]);
+      const calc = calcularEscalasGerais(listaNova, efetivoEm);
+      if (calc.erros.length) { await avisarNaoGravado(calc.erros); return false; }
+      if (!(await confirmarMudancasEscala(await resumoMudancasEscala(listaNova, calc.grades, efetivoEm)))) return false;
+
+      // BD-001 (escalaCiclo), BD-002 (professores: a ordem é o rodízio)
       await updateDoc(doc(db, "salas", sala.id), {
         professores: novaLista,
         professoresUids: novaLista.map((p) => p.uid),
@@ -9713,23 +9870,271 @@
         escalaCiclo: ciclo
       });
 
-      // Escala de cada domingo (até o fim do ano seguinte), em lotes de até 400 gravações
-      const fim = (Number(efetivoEm.slice(0, 4)) + 1) + "-12-31";
-      const gravacoes = [];
-      for (let data = efetivoEm; data <= fim; data = isoSomaDias(data, 7)) {
-        const prof = professorNoCiclo(novaLista, ciclo, data);
-        gravacoes.push({
-          ref: doc(db, "escalaEbd", sala.id + "_" + data),
-          dados: {
-            salaId: sala.id,
-            salaNome: sala.nome,
-            data: data,
-            professorUid: prof ? prof.uid : null,
-            professorNome: prof ? prof.nome : "",
-            atualizadoEm: serverTimestamp()
-          }
-        });
+      await gravarEscalasGerais(listaNova, calc.grades, calc.ciclos);
+      return true;
+    }
+
+    // ----- Escala com ausências -----
+    // Regra: a escala segue a ordem do pool. Na data em que o professor da vez está ausente,
+    // a aula vai para o próximo disponível da ordem, e o rodízio continua a partir de quem assumiu.
+    // Sem ausências, a sequência é a mesma de professorNoCiclo.
+    // Recesso (1.4 seção 11): no domingo de recesso não há escala e o ponteiro NÃO avança.
+    // Depois do recesso, volta o mesmo professor que estaria escalado naquele domingo.
+    // excl: domingos em que um professor não pode dar aula nesta sala (conflito com principal de outra sala, 1.4 seção 10)
+    function escalaSimulada(ordem, ciclo, ausencias, ate, recessos, excl) {
+      const saida = [];
+      if (!ordem.length || !ciclo || !ciclo.desde) return saida;
+      const len = ordem.length;
+      let p = ((ciclo.inicioIdx || 0) % len + len) % len;
+      const lista = ausencias || [];
+      for (let data = ciclo.desde; data <= ate; data = isoSomaDias(data, 7)) {
+        if (recessos && recessos.has(data)) {
+          saida.push({ data: data, prof: null, recesso: true });
+          continue;
+        }
+        let escolhido = -1;
+        for (let k = 0; k < len; k++) {
+          const idx = (p + k) % len;
+          const uid = ordem[idx].uid;
+          const ausente = lista.some((x) => x.uid === uid && x.de <= data && data <= x.ate) || (excl && excl[data] && excl[data].has(uid));
+          if (!ausente) { escolhido = idx; break; }
+        }
+        if (escolhido < 0) {
+          saida.push({ data: data, prof: null });
+          p = (p + 1) % len;
+          continue;
+        }
+        saida.push({ data: data, prof: ordem[escolhido] });
+        p = (escolhido + 1) % len;
       }
+      return saida;
+    }
+
+    // Grava escalaEbd de inicioGravacao em diante (até o fim do ano seguinte), em lotes de até 400
+    // ----- Reprogramação geral (1.4 seção 12) -----
+    // Toda mudança (pool, ausência, recesso) recalcula a escala de TODAS as salas a partir do domingo efetivo.
+    // Regra imperativa: nenhum professor em duas salas no mesmo domingo. O principal ganha do secundário.
+    // Se sobrar conflito sem principal único, nada é gravado.
+    function papelDoProfessor(sala, uid) {
+      const p = Array.isArray(sala.professores) ? sala.professores.find((x) => x.uid === uid) : null;
+      return p && p.papel === "secundario" ? "secundario" : "principal";
+    }
+    // Calcula a grade de todas as salas com ciclo, a partir de efetivoEm, e resolve os conflitos entre salas
+    // Papel e prioridade do professor em uma sala. Sem prioridade definida, vale Infinity.
+    function infoProfessorSala(sala, uid) {
+      const p = Array.isArray(sala.professores) ? sala.professores.find((x) => x.uid === uid) : null;
+      return {
+        papel: p && p.papel === "secundario" ? "secundario" : "principal",
+        prioridade: p && Number.isFinite(p.prioridade) ? p.prioridade : Infinity
+      };
+    }
+    // Calcula a grade de todas as salas a partir de efetivoEm e resolve os conflitos entre salas (1.4 seções 10 e 12).
+    // Quem fica no domingo: principal antes de secundário; entre iguais, a menor prioridade (1 = mais alta).
+    // Salas sem ciclo começam no primeiro professor do pool, a partir de efetivoEm (1.4 seção 13).
+    function calcularEscalasGerais(lista, efetivoEm) {
+      const fim = (Number(efetivoEm.slice(0, 4)) + 1) + "-12-31";
+      const excl = {};
+      let grades = {};
+      let ciclos = {};
+      for (let it = 0; it < 30; it++) {
+        grades = {};
+        ciclos = {};
+        lista.forEach((s) => {
+          const temCiclo = !!(s.escalaCiclo && s.escalaCiclo.desde);
+          if (!temCiclo && !nomesProfessoresDaSala(s).length) return;
+          const ciclo = temCiclo ? cicloDaSala(s) : { desde: efetivoEm, inicioIdx: 0 };
+          if (!temCiclo) ciclos[s.id] = ciclo;
+          grades[s.id] = escalaSimulada(nomesProfessoresDaSala(s), ciclo, s.ausencias || [], fim, recessosDaSala(s.id), excl[s.id] || {})
+            .filter((g) => g.data >= efetivoEm);
+        });
+        const grupos = {};
+        lista.forEach((s) => (grades[s.id] || []).forEach((g) => {
+          if (!g.prof) return;
+          const k = g.data + "|" + g.prof.uid;
+          const info = infoProfessorSala(s, g.prof.uid);
+          (grupos[k] = grupos[k] || []).push({ salaId: s.id, salaNome: s.nome, data: g.data, uid: g.prof.uid, nome: g.prof.nome, papel: info.papel, prioridade: info.prioridade });
+        }));
+        const erros = [];
+        let mudou = false;
+        const posto = (o) => (o.papel === "secundario" ? 1 : 0);
+        const comparar = (a, b) => (posto(a) - posto(b)) || (a.prioridade < b.prioridade ? -1 : (a.prioridade > b.prioridade ? 1 : 0));
+        Object.values(grupos).filter((g) => g.length > 1).forEach((g) => {
+          const ordenados = g.slice().sort(comparar);
+          const vence = ordenados[0];
+          const perde = ordenados[1];
+          const empate = vence.papel === perde.papel && !(Number.isFinite(vence.prioridade) && Number.isFinite(perde.prioridade) && vence.prioridade !== perde.prioridade);
+          if (empate) {
+            const papeis = g.map((o) => o.salaNome + " (" + (o.papel === "secundario" ? "secundário" : "principal") + ")").join(" e ");
+            erros.push({
+              texto: g[0].nome + " não pode ser escalado(a) em " + g.map((o) => o.salaNome).join(" e ") + " no mesmo domingo (" + formatarData(g[0].data) + "). Ele(a) está em " + papeis + " e as salas não têm prioridade definida entre si.",
+              uid: g[0].uid,
+              nome: g[0].nome
+            });
+            return;
+          }
+          ordenados.slice(1).forEach((o) => {
+            excl[o.salaId] = excl[o.salaId] || {};
+            excl[o.salaId][o.data] = excl[o.salaId][o.data] || new Set();
+            if (!excl[o.salaId][o.data].has(o.uid)) { excl[o.salaId][o.data].add(o.uid); mudou = true; }
+          });
+        });
+        if (erros.length) return { grades: grades, erros: erros, ciclos: ciclos };
+        if (!mudou) return { grades: grades, erros: [], ciclos: ciclos };
+      }
+      return { grades: grades, erros: [{ texto: "Não foi possível fechar a escala de todas as salas. Revise os professores." }], ciclos: ciclos };
+    }
+    // Pop-up genérico de aviso ou confirmação. Devolve o valor do botão escolhido.
+    function mostrarAvisoEscala(titulo, texto, botoes) {
+      return new Promise((resolve) => {
+        const ov = document.createElement("div");
+        ov.className = "login-overlay";
+        ov.setAttribute("role", "dialog");
+        ov.setAttribute("aria-modal", "true");
+        const card = document.createElement("div");
+        card.className = "login-card confirm-card";
+        card.style.cssText = "max-width:600px;text-align:left;";
+        const pill = document.createElement("span");
+        pill.className = "pill eyebrow";
+        const dot = document.createElement("span");
+        dot.className = "dot";
+        pill.append(dot, document.createTextNode(" " + titulo));
+        const p = document.createElement("p");
+        p.style.cssText = "white-space:pre-line;margin-top:14px;";
+        p.textContent = texto;
+        const linha = document.createElement("div");
+        linha.className = "login-btn-row";
+        linha.style.cssText = "flex-wrap:wrap;justify-content:flex-end;";
+        botoes.forEach((b) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = b.principal ? "btn btn-primary btn-gold" : "btn btn-ghost";
+          btn.textContent = b.texto;
+          btn.addEventListener("click", () => { ov.remove(); resolve(b.valor); });
+          linha.appendChild(btn);
+        });
+        card.append(pill, p, linha);
+        ov.appendChild(card);
+        document.body.appendChild(ov);
+        requestAnimationFrame(() => ov.classList.add("is-open"));
+      });
+    }
+    // Mudança que quebra uma regra: não grava, explica o motivo e volta para ajustar
+    async function avisarNaoGravado(erros) {
+      const texto = erros.map((e) => e.texto).join("\n\n") + "\n\nCancele, ajuste e tente de novo.";
+      const comPrioridade = erros.find((e) => e.uid);
+      const botoes = [];
+      if (comPrioridade) botoes.push({ texto: "Definir prioridade de " + comPrioridade.nome, valor: "prioridade", principal: false });
+      botoes.push({ texto: "Entendi", valor: "entendi", principal: true });
+      const escolha = await mostrarAvisoEscala("Mudança não gravada", texto, botoes);
+      if (escolha === "prioridade") await abrirPopupPrioridade(comPrioridade.uid);
+    }
+    // Tela de prioridade entre salas: 1 = sala de maior prioridade para o professor (1.4 seção 10.5)
+    function abrirPopupPrioridade(uid) {
+      const salas = salasCache.filter((s) => nomesProfessoresDaSala(s).some((p) => p.uid === uid));
+      const nome = (salas.length ? nomesProfessoresDaSala(salas[0]).find((p) => p.uid === uid) : null);
+      const nomeProf = nome ? nome.nome : uid;
+      document.getElementById("poolModalPilula").textContent = "Prioridade entre salas";
+      return abrirPopupPool(nomeProf, "Salvar", (corpo) => {
+        const aviso = document.createElement("p");
+        aviso.style.cssText = "margin-top:10px;font-size:13px;";
+        aviso.textContent = "Quando " + nomeProf + " estiver escalado(a) em mais de uma sala no mesmo domingo, fica com a sala de prioridade mais alta.";
+        corpo.appendChild(aviso);
+        const selects = salas.map((_, i) => {
+          corpo.appendChild(criarRotulo("Prioridade " + (i + 1)));
+          const sel = criarSelect([{ value: "", label: "— escolha a sala —" }].concat(salas.map((s) => ({ value: s.id, label: s.nome }))));
+          corpo.appendChild(sel);
+          return sel;
+        });
+        // Preenche com a prioridade já gravada
+        salas.forEach((s) => {
+          const pr = infoProfessorSala(s, uid).prioridade;
+          if (Number.isFinite(pr) && pr >= 1 && pr <= selects.length) selects[pr - 1].value = s.id;
+        });
+        return () => {
+          const escolhidas = selects.map((sel) => sel.value);
+          if (escolhidas.some((v) => !v)) { alert("Escolha uma sala para cada prioridade."); return null; }
+          if (new Set(escolhidas).size !== escolhidas.length) { alert("Cada sala só pode ter uma prioridade."); return null; }
+          return escolhidas;
+        };
+      }).then(async (ordem) => {
+        if (!ordem) return;
+        try {
+          // BD-019 (salas.professores[].prioridade): posição do professor entre as salas em que ele está
+          for (const s of salas) {
+            const pos = ordem.indexOf(s.id);
+            const lista = nomesProfessoresDaSala(s).map((p) => {
+              const item = { uid: p.uid, nome: p.nome, papel: p.papel === "secundario" ? "secundario" : "principal" };
+              if (p.uid === uid) item.prioridade = pos + 1;
+              else if (Number.isFinite(p.prioridade)) item.prioridade = p.prioridade;
+              return item;
+            });
+            await updateDoc(doc(db, "salas", s.id), { professores: lista });
+          }
+          window.notificar("Prioridade de " + nomeProf + " salva. Tente a mudança de novo.", "success");
+          await carregarSalas();
+        } catch (err) {
+          window.notificar("Não foi possível salvar a prioridade. " + (err.message || ""), "error");
+          console.error(err);
+        }
+      });
+    }
+    // Quantos domingos cada sala vai mudar, a partir da data efetiva (compara com o que já está gravado)
+    async function resumoMudancasEscala(lista, grades, efetivoEm) {
+      const snap = await getDocs(query(collection(db, "escalaEbd"), where("data", ">=", efetivoEm)));
+      const atuais = {};
+      snap.forEach((x) => { atuais[x.id] = x.data(); });
+      const porSala = {};
+      lista.forEach((s) => (grades[s.id] || []).forEach((g) => {
+        const atual = atuais[s.id + "_" + g.data] || {};
+        const novoUid = g.prof ? g.prof.uid : "";
+        const atualUid = atual.professorUid || "";
+        const novoRec = g.recesso === true;
+        const atualRec = atual.recesso === true;
+        if (novoUid === atualUid && novoRec === atualRec) return;
+        const r = porSala[s.id] || (porSala[s.id] = { nome: s.nome, n: 0, primeira: g.data });
+        r.n += 1;
+        if (g.data < r.primeira) r.primeira = g.data;
+      }));
+      return Object.values(porSala).sort((a, b) => a.nome.localeCompare(b.nome));
+    }
+    // Confirmação única: lista as salas que mudam. Devolve true se o admin confirmar.
+    async function confirmarMudancasEscala(resumo) {
+      if (!resumo.length) return true;
+      const linhas = resumo.map((r) => "• " + r.nome);
+      const escolha = await mostrarAvisoEscala("Confirmar alteração da escala",
+        "Esta mudança altera a escala destas salas:\n\n" + linhas.join("\n") + "\n\nConfirma a alteração?",
+        [
+          { texto: "Cancelar", valor: false },
+          { texto: "Confirmar", valor: true, principal: true }
+        ]);
+      return escolha === true;
+    }
+
+    // Grava a grade calculada (um doc por domingo e sala), em lotes de até 400
+    async function gravarEscalasGerais(lista, grades, ciclos) {
+      // Salas que ainda não tinham ciclo ganham o ciclo (começa no primeiro professor do pool, 1.4 seção 13)
+      for (const id of Object.keys(ciclos || {})) {
+        await updateDoc(doc(db, "salas", id), { escalaCiclo: ciclos[id] });
+      }
+      const gravacoes = [];
+      lista.forEach((s) => (grades[s.id] || []).forEach((g) => {
+        // BD-004 (escalaEbd): um doc por domingo; professorUid pode ser null (domingo sem professor)
+        // BD-018 (escalaEbd, campos recesso e observacao): domingo de recesso grava recesso: true e a observação com a volta
+        gravacoes.push({
+          ref: doc(db, "escalaEbd", s.id + "_" + g.data),
+          dados: Object.assign({
+            salaId: s.id,
+            salaNome: s.nome,
+            data: g.data,
+            professorUid: g.prof ? g.prof.uid : null,
+            professorNome: g.prof ? g.prof.nome : "",
+            recesso: g.recesso === true,
+            // BD-018: tipo do recesso ("coletivo" ou "turma"); null quando não há recesso
+            recessoTipo: g.recesso === true ? tipoRecessoDe(s.id, g.data) : null,
+            atualizadoEm: serverTimestamp()
+          }, g.recesso ? { observacao: textoRetornoRecesso(g.data) } : {})
+        });
+      }));
       for (let i = 0; i < gravacoes.length; i += 400) {
         const lote = writeBatch(db);
         gravacoes.slice(i, i + 400).forEach((g) => lote.set(g.ref, g.dados));
@@ -9737,9 +10142,200 @@
       }
     }
 
+    // Regra de proteção: o próximo domingo (P) não muda, porque o professor já se preparou para a aula.
+    // Exceção: quando quem sai da escala está escalado em P, o admin confirma antes.
+    const NOMES_DIAS_DUPLA = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
+    const NOMES_MESES_DUPLA = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+    function dataPorExtenso(iso) {
+      const dt = isoParaData(iso);
+      return NOMES_DIAS_DUPLA[dt.getUTCDay()] + ", " + iso.slice(8, 10) + " de " + NOMES_MESES_DUPLA[dt.getUTCMonth()];
+    }
+    function cicloDaSala(sala) {
+      return {
+        desde: sala.escalaCiclo ? sala.escalaCiclo.desde : null,
+        inicioIdx: sala.escalaCiclo ? sala.escalaCiclo.inicioIdx : 0
+      };
+    }
+    function donoDoDomingo(sala, ausencias, iso) {
+      const g = escalaSimulada(nomesProfessoresDaSala(sala), cicloDaSala(sala), ausencias, iso, recessosDaSala(sala.id)).find((x) => x.data === iso);
+      return g && g.prof ? g.prof : null;
+    }
+    let duplaResolver = null;
+    function confirmarAlteracaoProtegida(domingo) {
+      document.getElementById("duplaVerificacaoTexto").textContent =
+        "Prezado Administrador, hoje é " + dataPorExtenso(hojeISO()) +
+        " e esta mudança afeta a escala dos professores a partir de " + dataPorExtenso(domingo) +
+        ", possivelmente os professores já se preparam para esta aula.\n\nVocê tem certeza que deseja alterar a escala a partir de domingo?";
+      document.getElementById("duplaProximoData").textContent = "(a partir de " + dataPorExtenso(isoSomaDias(domingo, 7)) + ")";
+      const modalDupla = document.getElementById("modalDuplaVerificacao");
+      modalDupla.hidden = false;
+      requestAnimationFrame(() => modalDupla.classList.add("is-open"));
+      return new Promise((resolve) => { duplaResolver = resolve; });
+    }
+    function fecharDuplaVerificacao(valor) {
+      const modalDupla = document.getElementById("modalDuplaVerificacao");
+      modalDupla.classList.remove("is-open");
+      modalDupla.hidden = true;
+      const r = duplaResolver;
+      duplaResolver = null;
+      if (r) r(valor);
+    }
+    document.getElementById("btnDuplaCancelar").addEventListener("click", () => fecharDuplaVerificacao(null));
+    document.getElementById("btnDuplaJa").addEventListener("click", () => fecharDuplaVerificacao("agora"));
+    document.getElementById("btnDuplaProximo").addEventListener("click", () => fecharDuplaVerificacao("proximo"));
+
+    // Devolve o domingo a partir do qual a escala muda, ou null se o admin cancelar.
+    // saiUid: professor que sai da escala (ou null, se ninguém sai). solicitado: data pedida pelo admin.
+    async function inicioEfetivoMudanca(sala, saiUid, solicitado) {
+      const P = proximoDomingoEstrito();
+      const S = domingoNaOuDepois(solicitado);
+      if (S > P) return S;
+      const donoP = donoDoDomingo(sala, sala.ausencias || [], P);
+      if (!saiUid || !donoP || donoP.uid !== saiUid) return isoSomaDias(P, 7);
+      const escolha = await confirmarAlteracaoProtegida(P);
+      if (escolha === "agora") return P;
+      if (escolha === "proximo") return isoSomaDias(P, 7);
+      return null;
+    }
+
+    async function aplicarAusencias(sala, novas, mensagem, inicioGravacao) {
+      try {
+        // BD-003 (ausencias): campo novo; validado: De >= hoje e Até >= De
+        // Reprogramação geral: calcula todas as salas antes de gravar
+        const salaNova = Object.assign({}, sala, { ausencias: novas });
+        const listaNova = salasCache.map((s) => (s.id === sala.id ? salaNova : s));
+        const calc = calcularEscalasGerais(listaNova, inicioGravacao);
+        if (calc.erros.length) { await avisarNaoGravado(calc.erros); return; }
+        if (!(await confirmarMudancasEscala(await resumoMudancasEscala(listaNova, calc.grades, inicioGravacao)))) return;
+        await updateDoc(doc(db, "salas", sala.id), { ausencias: novas });
+        await gravarEscalasGerais(listaNova, calc.grades, calc.ciclos);
+        window.notificar(mensagem, "success");
+        await carregarSalas();
+      } catch (err) {
+        window.notificar("Não foi possível registrar a ausência. " + (err.message || ""), "error");
+        console.error(err);
+      }
+    }
+
+    // Pop-up de ausência: escolhe o professor e o período (De / Até).
+    // indiceEdicao: ausência já cadastrada a editar (null = nova ausência).
+    function abrirPopupAusencia(sala, indiceEdicao = null) {
+      const profs = nomesProfessoresDaSala(sala);
+      if (!profs.length) {
+        window.notificar("Esta Sala não tem Professores no pool.", "error");
+        return;
+      }
+      const existente = indiceEdicao !== null ? (sala.ausencias || [])[indiceEdicao] : null;
+      document.getElementById("poolModalPilula").textContent = existente ? "Editar ausência" : "Ausência de professor";
+      abrirPopupPool("Sala " + sala.nome, "Salvar", (corpo) => {
+        corpo.appendChild(criarRotulo("Professor ausente"));
+        const sel = criarSelect(profs.map((p) => ({ value: p.uid, label: p.nome })));
+        corpo.appendChild(sel);
+
+        corpo.appendChild(criarRotulo("Período da ausência"));
+        const linhaDatas = document.createElement("div");
+        linhaDatas.className = "pool-linha-datas";
+        const inDe = document.createElement("input");
+        inDe.type = "text";
+        inDe.setAttribute("data-data-br", "");
+        inDe.placeholder = "De dd/mm/aaaa";
+        inDe.inputMode = "numeric";
+        inDe.maxLength = 10;
+        inDe.autocomplete = "off";
+        mascaraDataBrInput(inDe);
+        const inAte = document.createElement("input");
+        inAte.type = "text";
+        inAte.setAttribute("data-data-br", "");
+        inAte.placeholder = "Até dd/mm/aaaa";
+        inAte.inputMode = "numeric";
+        inAte.maxLength = 10;
+        inAte.autocomplete = "off";
+        mascaraDataBrInput(inAte);
+        if (existente) {
+          sel.value = existente.uid;
+          inDe.value = isoParaDataBrLocal(existente.de);
+          inAte.value = isoParaDataBrLocal(existente.ate);
+        }
+        linhaDatas.append(inDe, inAte);
+        corpo.appendChild(linhaDatas);
+
+        const info = document.createElement("p");
+        info.className = "admin-agenda-info";
+        info.style.margin = "8px 0 0";
+        info.textContent = "A partir de hoje. As aulas do período passam para o próximo professor da ordem e o rodízio é recalculado.";
+        corpo.appendChild(info);
+
+        return () => {
+          const de = lerDataIso(inDe);
+          const ate = lerDataIso(inAte);
+          if (!de || !ate) { alert("Informe o período no formato dd/mm/aaaa."); return null; }
+          if (ate < de) { alert("A data final é anterior à inicial."); return null; }
+          if (de < hojeISO()) { alert("A ausência precisa começar a partir de hoje."); return null; }
+          const prof = profs.find((p) => p.uid === sel.value);
+          return { uid: prof.uid, nome: prof.nome, de: de, ate: ate };
+        };
+      }).then(async (r) => {
+        if (!r) return;
+        const atual = sala.ausencias || [];
+        const novas = existente ? atual.map((x, i) => (i === indiceEdicao ? r : x)) : atual.concat([r]);
+        const solicitado = existente ? (r.de < existente.de ? r.de : existente.de) : r.de;
+        const efetivo = await inicioEfetivoAusencias(sala, novas, solicitado);
+        if (!efetivo) return;
+        const P = proximoDomingoEstrito();
+        if (efetivo > P && r.de <= P) r.de = efetivo;
+        if (r.de > r.ate) { alert("O período informado fica antes do domingo que a regra protege. Ajuste as datas."); return; }
+        const msg = (existente ? "Ausência de " : "") + r.nome + " ausente de " + formatarData(r.de) + " a " + formatarData(r.ate) + " em " + sala.nome + ". Escala a partir de " + formatarData(efetivo) + ".";
+        await aplicarAusencias(sala, novas, msg, efetivo);
+      });
+    }
+
+    // Quem sai da escala no próximo domingo (se a troca de ausências mudar esse domingo) e a data efetiva
+    async function inicioEfetivoAusencias(sala, novas, solicitado) {
+      const P = proximoDomingoEstrito();
+      const antes = donoDoDomingo(sala, sala.ausencias || [], P);
+      const depois = donoDoDomingo(sala, novas, P);
+      const saiUid = antes && (!depois || depois.uid !== antes.uid) ? antes.uid : null;
+      return inicioEfetivoMudanca(sala, saiUid, solicitado);
+    }
+
+    async function removerAusencia(sala, indice) {
+      const atual = sala.ausencias || [];
+      const removida = atual[indice];
+      const novas = atual.filter((_, i) => i !== indice);
+      const efetivo = await inicioEfetivoAusencias(sala, novas, removida.de);
+      if (!efetivo) return;
+      await aplicarAusencias(sala, novas, "Ausência removida em " + sala.nome + ". Escala a partir de " + formatarData(efetivo) + ".", efetivo);
+    }
+
+    // Ausências de professores que já saíram do pool (sem linha de professor onde aparecer)
+    function renderListaAusencias(container, sala) {
+      const hoje = hojeISO();
+      const naPool = nomesProfessoresDaSala(sala).map((p) => p.uid);
+      const fora = (sala.ausencias || []).map((a, i) => ({ a: a, i: i })).filter((x) => x.a.ate >= hoje && !naPool.includes(x.a.uid));
+      if (!fora.length) return;
+      const titulo = document.createElement("div");
+      titulo.className = "sala-professores-titulo";
+      titulo.style.marginTop = "8px";
+      titulo.textContent = "Ausências de professores fora do pool:";
+      container.appendChild(titulo);
+      fora.forEach((x) => {
+        const linha = document.createElement("div");
+        linha.className = "sala-ausencia-item";
+        const chk = document.createElement("input");
+        chk.type = "checkbox";
+        chk.checked = true;
+        chk.addEventListener("change", () => { if (!chk.checked) removerAusencia(sala, x.i); });
+        const texto = document.createElement("span");
+        texto.textContent = x.a.nome + ": ausente de " + formatarData(x.a.de) + " a " + formatarData(x.a.ate);
+        linha.append(chk, texto);
+        container.appendChild(linha);
+      });
+    }
+
     async function executarMudancaPool(sala, novaLista, efetivoEm, mapa, mensagem) {
       try {
-        await aplicarNovoPool(sala, novaLista, efetivoEm, mapa);
+        const gravou = await aplicarNovoPool(sala, novaLista, efetivoEm, mapa);
+        if (!gravou) return;
         window.notificar(mensagem + " Escala a partir de " + formatarData(efetivoEm) + ".", "success");
         await carregarSalas();
       } catch (err) {
@@ -9780,8 +10376,10 @@
         radio.checked = o.value === marcado;
         linha.appendChild(radio);
         linha.appendChild(document.createTextNode(" " + o.label));
+        // extra inline: fica na mesma linha da opção; senão, aparece logo abaixo
+        if (o.extra && o.inline) linha.appendChild(o.extra);
         corpo.appendChild(linha);
-        if (o.extra) corpo.appendChild(o.extra);
+        if (o.extra && !o.inline) corpo.appendChild(o.extra);
         return { radio: radio, extra: o.extra || null };
       });
       const atualizar = () => itens.forEach((i) => { if (i.extra) i.extra.hidden = !i.radio.checked; });
@@ -9803,30 +10401,37 @@
         return;
       }
 
-      abrirPopupPool("Adicionar Professor em " + sala.nome, "Salvar", (corpo) => {
-        corpo.appendChild(criarRotulo("Professor a adicionar"));
+      document.getElementById("poolModalPilula").textContent = "Adicionar professor";
+      abrirPopupPool("Sala " + sala.nome, "Salvar", (corpo) => {
+        corpo.appendChild(criarRotulo("PROFESSOR A ADICIONAR"));
         const selNovo = criarSelect(disponiveis.map((p) => ({ value: p.uid, label: p.nome })));
         corpo.appendChild(selNovo);
 
-        corpo.appendChild(criarRotulo("A partir de qual data?"));
+        const rotuloData = criarRotulo("A PARTIR DE QUAL DATA?");
+        rotuloData.style.marginTop = "22px";
+        corpo.appendChild(rotuloData);
         const inputData = document.createElement("input");
         inputData.type = "text";
         inputData.setAttribute("data-data-br", "");
-        inputData.placeholder = "Ex.: 15/03/2010";
+        inputData.placeholder = "15/03/2010";
         inputData.inputMode = "numeric";
         inputData.maxLength = 10;
         mascaraDataBrInput(inputData);
-        inputData.style.marginTop = "8px";
+        inputData.className = "pool-data-inline";
+        inputData.style.width = "120px";
+        inputData.style.marginLeft = "8px";
         const lerData = criarEscolhas(corpo, "pool-data", [
+          { value: "trimestre", label: "A partir do próximo trimestre" },
           { value: "imediato", label: "Imediato (a escala muda do próximo domingo em diante)" },
-          { value: "data", label: "A partir da data:", extra: inputData },
-          { value: "trimestre", label: "A partir do próximo trimestre" }
-        ], "imediato");
+          { value: "data", label: "A partir da data:", extra: inputData, inline: true }
+        ], "trimestre");
 
         let selSair = null;
         let lerSair = () => "nao";
         if (atuais.length) {
-          corpo.appendChild(criarRotulo("Haverá substituição?"));
+          const rotuloSair = criarRotulo("HAVERÁ SUBSTITUIÇÃO?");
+          rotuloSair.style.marginTop = "22px";
+          corpo.appendChild(rotuloSair);
           selSair = criarSelect(atuais.map((p) => ({ value: p.uid, label: p.nome })));
           selSair.style.marginTop = "8px";
           lerSair = criarEscolhas(corpo, "pool-sair", [
@@ -9853,6 +10458,9 @@
         };
       }).then(async (r) => {
         if (!r) return;
+        const efetivo = await inicioEfetivoMudanca(sala, r.saida || null, r.efetivoEm);
+        if (!efetivo) return;
+        r.efetivoEm = efetivo;
         const atualLista = nomesProfessoresDaSala(sala);
         const novoObj = { uid: r.novo.uid, nome: r.novo.nome };
         let novaLista;
@@ -9875,6 +10483,7 @@
       const atuaisUids = nomesProfessoresDaSala(sala).map((p) => p.uid);
       const disponiveis = professoresCache.filter((p) => !atuaisUids.includes(p.uid) && p.uid !== professor.uid);
 
+      document.getElementById("poolModalPilula").textContent = "Remover professor";
       abrirPopupPool("Remover " + professor.nome + " de " + sala.nome, "Gravar", (corpo) => {
         corpo.appendChild(criarRotulo("Haverá substituição de " + professor.nome + "?"));
         const info = document.createElement("p");
@@ -9908,7 +10517,8 @@
       }).then(async (r) => {
         if (!r) return;
         const atualLista = nomesProfessoresDaSala(sala);
-        const proximo = proximoDomingoEstrito();
+        const proximo = await inicioEfetivoMudanca(sala, professor.uid, proximoDomingoEstrito());
+        if (!proximo) return;
         const mapa = {};
         let novaLista;
         let msg;
@@ -9928,6 +10538,8 @@
       const professores = nomesProfessoresDaSala(sala);
       container.innerHTML = "";
       if (!professores.length) return;
+      const hoje = hojeISO();
+      const ausencias = (sala.ausencias || []).map((a, i) => ({ a: a, i: i })).filter((x) => x.a.ate >= hoje);
       const titulo = document.createElement("div");
       titulo.className = "sala-professores-titulo";
       titulo.textContent = "Professores:";
@@ -9937,6 +10549,15 @@
         linha.className = "sala-professores-item";
         const nome = document.createElement("span");
         nome.textContent = p.nome;
+        // Papel do professor nesta sala: principal (prioridade) ou secundário (cede o domingo se ele já estiver em outra sala como principal)
+        const selPapel = criarSelect([
+          { value: "principal", label: "Principal" },
+          { value: "secundario", label: "Secundário" }
+        ]);
+        selPapel.className = "sala-papel-select";
+        selPapel.title = "Principal: tem prioridade nesta sala. Secundário: cede o domingo se já estiver escalado como principal em outra sala";
+        selPapel.value = p.papel === "secundario" ? "secundario" : "principal";
+        selPapel.addEventListener("change", () => mudarPapelProfessor(sala, p.uid, selPapel.value));
         const btnRemover = document.createElement("button");
         btnRemover.type = "button";
         btnRemover.className = "sala-professores-remover";
@@ -9944,9 +10565,169 @@
         btnRemover.title = "Remover";
         btnRemover.addEventListener("click", () => abrirPopupRemover(sala, p));
         linha.appendChild(nome);
+        linha.appendChild(selPapel);
         linha.appendChild(btnRemover);
         container.appendChild(linha);
+
+        // Ausências deste professor, logo abaixo do nome. Desmarcar o checkbox exclui a ausência.
+        ausencias.filter((x) => x.a.uid === p.uid).forEach((x) => {
+          const sub = document.createElement("div");
+          sub.className = "sala-ausencia-item";
+          const chk = document.createElement("input");
+          chk.type = "checkbox";
+          chk.checked = true;
+          chk.title = "Desmarque para excluir esta ausência";
+          chk.addEventListener("change", () => { if (!chk.checked) removerAusencia(sala, x.i); });
+          const texto = document.createElement("span");
+          texto.textContent = "Ausente de " + formatarData(x.a.de) + " a " + formatarData(x.a.ate);
+          const btnEditar = document.createElement("button");
+          btnEditar.type = "button";
+          btnEditar.className = "sala-ausencia-editar";
+          btnEditar.textContent = "✏️";
+          btnEditar.title = "Editar ausência";
+          btnEditar.addEventListener("click", () => abrirPopupAusencia(sala, x.i));
+          sub.append(chk, texto, btnEditar);
+          container.appendChild(sub);
+        });
       });
+    }
+
+    // ----- Recesso da EBD (1.4 seção 11) -----
+    // Um recesso é um domingo sem EBD: para toda a EBD ou para salas escolhidas. O ponteiro do rodízio não avança.
+    async function carregarRecessos() {
+      try {
+        // BD-017 (recessosEbd): recesso por domingo, para toda a EBD (escopo "todas") ou para salas listadas em salasIds
+        const snap = await getDocs(collection(db, "recessosEbd"));
+        recessosCache = [];
+        snap.forEach((d) => recessosCache.push(Object.assign({ id: d.id }, d.data())));
+      } catch (err) {
+        // Sem leitura, a escala segue sem recesso. Não derruba a tela de Professores.
+        console.error("Não foi possível ler os recessos da EBD.", err);
+        recessosCache = [];
+      }
+    }
+    function ehDomingoIso(iso) {
+      const [a, m, d] = iso.split("-").map(Number);
+      return new Date(a, m - 1, d).getDay() === 0;
+    }
+
+    function abrirPopupRecesso() {
+      document.getElementById("poolModalPilula").textContent = "Recesso da EBD";
+      abrirPopupPool("Recesso da EBD", "Salvar", (corpo) => {
+        corpo.appendChild(criarRotulo("Domingo do recesso"));
+        const inputData = document.createElement("input");
+        inputData.type = "text";
+        inputData.setAttribute("data-data-br", "");
+        inputData.placeholder = "Ex.: 14/03/2027";
+        inputData.inputMode = "numeric";
+        inputData.maxLength = 10;
+        mascaraDataBrInput(inputData);
+        inputData.style.marginTop = "8px";
+        corpo.appendChild(inputData);
+
+        corpo.appendChild(criarRotulo("Abrangência"));
+        const boxSalas = document.createElement("div");
+        boxSalas.style.marginTop = "8px";
+        const checks = salasCache.filter((s) => nomesProfessoresDaSala(s).length > 0).map((s) => {
+          const linha = document.createElement("label");
+          linha.className = "sala-professores-checkbox-linha";
+          const chk = document.createElement("input");
+          chk.type = "checkbox";
+          chk.value = s.id;
+          linha.appendChild(chk);
+          linha.appendChild(document.createTextNode(" " + s.nome));
+          boxSalas.appendChild(linha);
+          return chk;
+        });
+        const lerEscopo = criarEscolhas(corpo, "recesso-escopo", [
+          { value: "todas", label: "Toda a EBD (todas as salas)" },
+          { value: "salas", label: "Só algumas salas:", extra: boxSalas }
+        ], "todas");
+
+        return () => {
+          const data = lerDataIso(inputData);
+          if (!data) { alert("Escolha o domingo do recesso (formato 14/03/2027)."); return null; }
+          if (!ehDomingoIso(data)) { alert("O recesso precisa ser num domingo."); return null; }
+          const P = proximoDomingoEstrito();
+          if (data <= P) { alert("O próximo domingo (" + formatarData(P) + ") já está protegido. Escolha um domingo depois dele."); return null; }
+          const escopo = lerEscopo();
+          const salasIds = escopo === "salas" ? checks.filter((c) => c.checked).map((c) => c.value) : [];
+          if (escopo === "salas" && !salasIds.length) { alert("Marque pelo menos uma sala."); return null; }
+          return { data: data, escopo: escopo, salasIds: salasIds };
+        };
+      }).then(async (r) => {
+        if (!r) return;
+        // Verifica a reprogramação geral antes de gravar: se houver conflito, o recesso não é cadastrado
+        const novo = { id: "_novo", data: r.data, escopo: r.escopo, salasIds: r.salasIds };
+        recessosCache.push(novo);
+        const calc = calcularEscalasGerais(salasCache, r.data);
+        if (calc.erros.length) {
+          recessosCache = recessosCache.filter((x) => x !== novo);
+          await avisarNaoGravado(calc.erros);
+          return;
+        }
+        if (!(await confirmarMudancasEscala(await resumoMudancasEscala(salasCache, calc.grades, r.data)))) {
+          recessosCache = recessosCache.filter((x) => x !== novo);
+          return;
+        }
+        try {
+          // BD-017 (recessosEbd): cria o recesso
+          await addDoc(collection(db, "recessosEbd"), { data: r.data, escopo: r.escopo, salasIds: r.salasIds, criadoEm: serverTimestamp() });
+          await carregarRecessos();
+          await gravarEscalasGerais(salasCache, calc.grades, calc.ciclos);
+          window.notificar("Recesso da EBD em " + formatarData(r.data) + " cadastrado. Escala de todas as salas atualizada.", "success");
+          await carregarSalas();
+        } catch (err) {
+          window.notificar("Não foi possível cadastrar o recesso. " + (err.message || ""), "error");
+          console.error(err);
+        }
+      });
+    }
+
+    async function cancelarRecesso(r) {
+      if (!confirm("Cancelar o recesso de " + formatarData(r.data) + "? A escala volta ao normal nesse domingo.")) return;
+      const antes = recessosCache;
+      recessosCache = antes.filter((x) => x.id !== r.id);
+      const calc = calcularEscalasGerais(salasCache, r.data);
+      if (calc.erros.length) {
+        recessosCache = antes;
+        await avisarNaoGravado(calc.erros);
+        return;
+      }
+      if (!(await confirmarMudancasEscala(await resumoMudancasEscala(salasCache, calc.grades, r.data)))) {
+        recessosCache = antes;
+        return;
+      }
+      try {
+        // BD-017 (recessosEbd): remove o recesso; a escala de todas as salas é recalculada a partir desse domingo
+        await deleteDoc(doc(db, "recessosEbd", r.id));
+        await carregarRecessos();
+        await gravarEscalasGerais(salasCache, calc.grades, calc.ciclos);
+        window.notificar("Recesso cancelado. Escala de todas as salas atualizada.", "success");
+        await carregarSalas();
+      } catch (err) {
+        window.notificar("Não foi possível cancelar o recesso. " + (err.message || ""), "error");
+        console.error(err);
+      }
+    }
+
+    // Troca o papel (principal/secundário) de um professor na sala. Não altera a escala já gravada.
+    async function mudarPapelProfessor(sala, uid, papel) {
+      const lista = nomesProfessoresDaSala(sala).map((p) => {
+        const item = { uid: p.uid, nome: p.nome, papel: p.uid === uid ? papel : (p.papel === "secundario" ? "secundario" : "principal") };
+        if (Number.isFinite(p.prioridade)) item.prioridade = p.prioridade;
+        return item;
+      });
+      try {
+        // BD-015 (salas.professores[].papel): só muda a regra de prioridade da geração de escala
+        await updateDoc(doc(db, "salas", sala.id), { professores: lista });
+        window.notificar("Papel atualizado em " + sala.nome + ".", "success");
+        await carregarSalas();
+      } catch (err) {
+        window.notificar("Não foi possível atualizar o papel do professor. " + (err.message || ""), "error");
+        console.error(err);
+        await carregarSalas();
+      }
     }
 
     function renderProfessores() {
@@ -9955,6 +10736,52 @@
         return;
       }
       listaProfEl.innerHTML = "";
+
+      // Recessos cadastrados (hoje em diante), com botão para cancelar
+      const blocoRecesso = document.createElement("div");
+      blocoRecesso.className = "admin-perfis-item";
+      blocoRecesso.style.flexDirection = "column";
+      blocoRecesso.style.alignItems = "stretch";
+      const topoRecesso = document.createElement("div");
+      topoRecesso.style.display = "flex";
+      topoRecesso.style.justifyContent = "space-between";
+      topoRecesso.style.alignItems = "center";
+      topoRecesso.style.gap = "8px";
+      topoRecesso.style.flexWrap = "wrap";
+      const tituloRecesso = document.createElement("strong");
+      tituloRecesso.textContent = "Recesso da EBD";
+      const btnRecesso = document.createElement("button");
+      btnRecesso.type = "button";
+      btnRecesso.className = "btn-admin";
+      btnRecesso.textContent = "+ Recesso da EBD";
+      btnRecesso.addEventListener("click", () => abrirPopupRecesso());
+      topoRecesso.append(tituloRecesso, btnRecesso);
+      blocoRecesso.appendChild(topoRecesso);
+      const hojeRecesso = hojeISO();
+      const futuros = recessosCache.filter((r) => r.data >= hojeRecesso).sort((a, b) => a.data.localeCompare(b.data));
+      if (!futuros.length) {
+        const vazio = document.createElement("div");
+        vazio.className = "sala-professores-titulo";
+        vazio.textContent = "Nenhum recesso marcado.";
+        blocoRecesso.appendChild(vazio);
+      }
+      futuros.forEach((r) => {
+        const linhaR = document.createElement("div");
+        linhaR.className = "sala-ausencia-item";
+        const texto = document.createElement("span");
+        const alvo = r.escopo === "todas" ? "toda a EBD" : "salas: " + (r.salasIds || []).map((id) => (salasCache.find((s) => s.id === id) || { nome: id }).nome).join(", ");
+        texto.textContent = formatarData(r.data) + " · " + alvo;
+        const btnCancelarR = document.createElement("button");
+        btnCancelarR.type = "button";
+        btnCancelarR.className = "sala-professores-remover";
+        btnCancelarR.textContent = "✕";
+        btnCancelarR.title = "Cancelar recesso";
+        btnCancelarR.addEventListener("click", () => cancelarRecesso(r));
+        linhaR.append(texto, btnCancelarR);
+        blocoRecesso.appendChild(linhaR);
+      });
+      listaProfEl.appendChild(blocoRecesso);
+
       salasCache.forEach((sala) => {
         const item = document.createElement("div");
         item.className = "admin-perfis-item";
@@ -9982,17 +10809,30 @@
         const btnAdicionar = document.createElement("button");
         btnAdicionar.type = "button";
         btnAdicionar.className = "btn-admin";
-        btnAdicionar.textContent = "📋 + Adicionar Professor";
+        btnAdicionar.textContent = "+ Adicionar professor";
 
         const listaAtuais = document.createElement("div");
         listaAtuais.className = "sala-professores-lista";
 
         btnAdicionar.addEventListener("click", () => abrirPopupAdicionar(sala));
 
+        const botoesPro = document.createElement("div");
+        botoesPro.style.display = "flex";
+        botoesPro.style.gap = "8px";
+        botoesPro.style.flexWrap = "wrap";
+        const btnAusencia = document.createElement("button");
+        btnAusencia.type = "button";
+        btnAusencia.className = "btn-admin";
+        btnAusencia.textContent = "+ Ausência de professor";
+        btnAusencia.addEventListener("click", () => abrirPopupAusencia(sala));
+        botoesPro.appendChild(btnAdicionar);
+        botoesPro.appendChild(btnAusencia);
+
         linhaTopo.appendChild(info);
-        linhaTopo.appendChild(btnAdicionar);
+        linhaTopo.appendChild(botoesPro);
 
         renderListaProfessoresAtuais(listaAtuais, sala);
+        renderListaAusencias(listaAtuais, sala);
 
         item.appendChild(linhaTopo);
         item.appendChild(listaAtuais);
@@ -11365,6 +12205,20 @@
     // lição do dia (buscado em "licoes" pela data exata do Domingo) e o
     // Trimestre - e busca em "escalaEbd" qual Professor está escalado para
     // esta Sala nesta data exata, para mostrar em destaque (dourado).
+    // Recesso coletivo: esconde a lista de chamada, o formulário de visitante e o resumo. Sem recesso, mostra tudo.
+    function aplicarDiaRecessoChamada(indisponivel) {
+      const lista = document.getElementById("chamadaLista");
+      if (lista) lista.hidden = indisponivel;
+      const ouvintes = document.getElementById("ouvintesLista");
+      if (ouvintes) ouvintes.hidden = indisponivel;
+      const campoOuvinte = document.getElementById("ouvinteNome");
+      const linhaOuvinte = campoOuvinte ? campoOuvinte.closest(".admin-form-linha") : null;
+      if (linhaOuvinte) linhaOuvinte.hidden = indisponivel;
+      const resumo = document.getElementById("resumoMatriculados");
+      const blocoResumo = resumo ? resumo.closest(".admin-agenda-lista-wrap") : null;
+      if (blocoResumo) blocoResumo.hidden = indisponivel;
+    }
+
     async function carregarInfoAulaHoje() {
       const salaId = seletor.value;
       const sala = minhasSalas.find((s) => s.id === salaId);
@@ -11399,10 +12253,17 @@
       }
 
       let professorEscaladoNome = "";
+      let diaRecessoColetivo = false;
+      let diaRecessoTurma = false;
       if (salaId) {
         try {
           const escSnap = await getDoc(doc(db, "escalaEbd", salaId + "_" + dataAulaISO));
-          if (escSnap.exists()) professorEscaladoNome = escSnap.data().professorNome || "";
+          if (escSnap.exists()) {
+            const esc = escSnap.data();
+            professorEscaladoNome = textoEscalaParaExibir(esc);
+            diaRecessoColetivo = esc.recesso === true && esc.recessoTipo === "coletivo";
+            diaRecessoTurma = esc.recesso === true && esc.recessoTipo !== "coletivo";
+          }
         } catch (err) { console.error(err); }
       }
 
@@ -11439,8 +12300,10 @@
         if (chamadaLicaoLabel) chamadaLicaoLabel.textContent = (licaoNumeroAtual ? ("Lição " + licaoNumeroAtual) : "Lição") + ":";
         if (chamadaLicaoTitulo) chamadaLicaoTitulo.textContent = campoTema.value;
       }
+      // Recesso coletivo: o dia fica indisponível (sem lista de chamada, visitantes nem resumo)
+      aplicarDiaRecessoChamada(diaRecessoColetivo);
       if (chamadaProfessorEscalado) {
-        const textoProfessor = professorEscaladoNome ? ("Professor(a): " + professorEscaladoNome) : "Nenhum professor escalado para hoje";
+        const textoProfessor = (diaRecessoColetivo || diaRecessoTurma) ? professorEscaladoNome : (professorEscaladoNome ? ("Professor(a): " + professorEscaladoNome) : "Nenhum professor escalado para hoje");
         chamadaProfessorEscalado.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"></path></svg><span>' + textoProfessor + '</span>';
       }
     }
@@ -14517,6 +15380,7 @@
       previaStatus.textContent = "Salvando...";
       let salvos = 0;
       try {
+        // BD-006 (agenda_meta/regras_cultos)
         await salvarRegrasCultos(lerRegrasDoFormulario());
         while (idsParaSubstituir.length) {
           await excluirEvento(idsParaSubstituir[0]);
@@ -14524,6 +15388,7 @@
         }
         while (propostasGeradas.length) {
           const p = propostasGeradas[0];
+          // BD-005 (agenda): campos escopo, tipo, categoria, dataInicio, dataFim, hora, titulo, observacao (origem não é gravado)
           if (p.incluir !== false) await salvarEvento({
             id: null,
             escopo: p.escopo,
@@ -14545,6 +15410,504 @@
         console.error(err);
         btn.disabled = false;
         recarregarLista();
+      }
+    });
+
+    // ----- Criar rodízio de sala (passo 1: salas e os professores de cada uma) -----
+    const modalRodizioSala = document.getElementById("modalRodizioSala");
+    const rodizioSalasLista = document.getElementById("rodizioSalasLista");
+    const rodizioSalaStatus = document.getElementById("rodizioSalaStatus");
+    // Próximo domingo depois de hoje (já sem o dia de hoje)
+    function proximoDomingoRodizio() {
+      const h = new Date();
+      const d = new Date(h.getFullYear(), h.getMonth(), h.getDate() + 1);
+      while (d.getDay() !== 0) d.setDate(d.getDate() + 1);
+      return d;
+    }
+    function isoDeData(d) {
+      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    }
+    // Primeiro domingo, a partir do próximo, em que alguma sala com professores ainda não tem escala
+    async function primeiroDomingoSemEscalaRodizio(salas) {
+      const comProfessor = salas.filter((s) => Array.isArray(s.professores) && s.professores.length);
+      const d = proximoDomingoRodizio();
+      if (!comProfessor.length) return isoDeData(d);
+      const snap = await getDocs(query(collection(db, "escalaEbd"), where("data", ">=", isoDeData(d))));
+      const preenchidas = new Set();
+      snap.forEach((x) => { const e = x.data(); if (e.professorUid) preenchidas.add(e.salaId + "|" + e.data); });
+      for (let n = 0; n < 260; n++) {
+        const iso = isoDeData(d);
+        if (comProfessor.some((s) => !preenchidas.has(s.id + "|" + iso))) return iso;
+        d.setDate(d.getDate() + 7);
+      }
+      return isoDeData(d);
+    }
+
+    document.getElementById("btnCriarRodizioSala").addEventListener("click", async () => {
+      rodizioSalasLista.innerHTML = "";
+      rodizioSalaStatus.textContent = "Carregando salas...";
+      abrirOverlay(modalRodizioSala);
+      try {
+        const snap = await getDocs(collection(db, "salas"));
+        const salas = [];
+        snap.forEach((d) => salas.push(Object.assign({ id: d.id }, d.data())));
+        salas.sort((a, b) => {
+          const oa = Number.isFinite(a.ordem) ? a.ordem : Infinity;
+          const ob = Number.isFinite(b.ordem) ? b.ordem : Infinity;
+          return oa !== ob ? oa - ob : (a.nome || "").localeCompare(b.nome || "");
+        });
+        rodizioSalasCache = salas;
+        rodizioSalaStatus.textContent = salas.length ? "" : "Nenhuma sala cadastrada.";
+        document.getElementById("rodizioDe").value = isoParaDataBrLocal(await primeiroDomingoSemEscalaRodizio(salas));
+        document.getElementById("rodizioAte").value = "";
+        salas.forEach((sala) => {
+          const bloco = document.createElement("div");
+          bloco.className = "rodizio-sala";
+          const titulo = document.createElement("h4");
+          titulo.textContent = sala.nome || "Sala sem nome";
+          bloco.appendChild(titulo);
+          const profs = Array.isArray(sala.professores) ? sala.professores : [];
+          if (!profs.length) {
+            const vazio = document.createElement("p");
+            vazio.className = "admin-agenda-info";
+            vazio.textContent = "Nenhum professor no pool desta sala.";
+            bloco.appendChild(vazio);
+          } else {
+            const ul = document.createElement("ul");
+            ul.className = "previa-lista";
+            profs.forEach((p) => {
+              const li = document.createElement("li");
+              li.className = "rodizio-prof-item";
+              const rotulo = document.createElement("label");
+              rotulo.className = "admin-check";
+              const chk = document.createElement("input");
+              chk.type = "checkbox";
+              chk.checked = true;
+              chk.className = "rodizio-prof";
+              chk.dataset.sala = sala.id;
+              chk.dataset.uid = p.uid || "";
+              rotulo.appendChild(chk);
+              rotulo.appendChild(document.createTextNode(" " + (p.nome || p.uid)));
+              li.appendChild(rotulo);
+
+              ul.appendChild(li);
+            });
+            bloco.appendChild(ul);
+          }
+          rodizioSalasLista.appendChild(bloco);
+        });
+      } catch (err) {
+        rodizioSalaStatus.textContent = "Não foi possível carregar as salas.";
+        console.error(err);
+      }
+    });
+    // Período do rodízio: data inválida fica vermelha e o modal treme (mesmo padrão do gerar cultos)
+    ["rodizioDe", "rodizioAte"].forEach((id) => {
+      const campo = document.getElementById(id);
+      campo.addEventListener("input", () => campo.classList.remove("campo-erro", "campo-tremer"));
+      campo.addEventListener("change", () => {
+        // Não se altera o passado: De não pode ser anterior a hoje; Até não pode ser anterior ao De
+        const iso = lerDataIso(campo);
+        const deIso = lerDataIso(document.getElementById("rodizioDe"));
+        const passado = (id === "rodizioDe" && iso && iso < isoDeData(new Date())) || (id === "rodizioAte" && iso && deIso && iso < deIso);
+        if (campo.value.trim().length === 10 && (!iso || passado)) {
+          campo.classList.remove("campo-erro", "campo-tremer");
+          void campo.offsetWidth;
+          campo.classList.add("campo-erro", "campo-tremer");
+          const card = modalRodizioSala.querySelector(".login-card");
+          card.classList.remove("card-tremer");
+          void card.offsetWidth;
+          card.classList.add("card-tremer");
+        }
+      });
+    });
+    modalRodizioSala.querySelector(".login-card").addEventListener("animationend", (e) => {
+      if (e.target.classList.contains("card-tremer")) e.target.classList.remove("card-tremer");
+    });
+    document.getElementById("btnFecharRodizioSala").addEventListener("click", () => fecharOverlay(modalRodizioSala));
+    // Gerar: por enquanto valida o período e os professores; a prévia e a gravação ainda não foram feitas
+    function marcarErroRodizio(campo) {
+      campo.classList.remove("campo-erro", "campo-tremer");
+      void campo.offsetWidth;
+      campo.classList.add("campo-erro", "campo-tremer");
+    }
+    // ----- Gerar escala de professores: prévia editável (regras 8.1 e 8.2 da 1.4) -----
+    const modalPreviaRodizio = document.getElementById("modalPreviaRodizio");
+    const previaRodizioLista = document.getElementById("previaRodizioLista");
+    const previaRodizioStatus = document.getElementById("previaRodizioStatus");
+    const previaRodizioResumo = document.getElementById("previaRodizioResumo");
+    const previaRodizioConfirma = document.getElementById("previaRodizioConfirma");
+    let rodizioSalasCache = [];
+    let rodizioPropostas = [];
+    let rodizioGravados = [];
+    let rodizioPeriodo = { de: "", ate: "", ativosPorSala: {} };
+    const DIAS_RODIZIO = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
+    const MESES_RODIZIO = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+
+    function marcarErroRodizio(campo) {
+      campo.classList.remove("campo-erro", "campo-tremer");
+      void campo.offsetWidth;
+      campo.classList.add("campo-erro", "campo-tremer");
+    }
+    function dataBrDeIso(iso) { const [a, m, d] = iso.split("-"); return d + "/" + m + "/" + a; }
+    function dataPorExtensoRodizio(iso) {
+      const [a, m, d] = iso.split("-").map(Number);
+      return DIAS_RODIZIO[new Date(a, m - 1, d).getDay()] + ", " + String(d).padStart(2, "0") + " de " + MESES_RODIZIO[m - 1];
+    }
+    function somaDiasRodizio(iso, n) {
+      const [a, m, d] = iso.split("-").map(Number);
+      return isoDeData(new Date(a, m - 1, d + n));
+    }
+    // Todos os domingos de de até ate (inclusive)
+    function domingosEntreRodizio(de, ate) {
+      const [a, m, d] = de.split("-").map(Number);
+      const x = new Date(a, m - 1, d);
+      while (x.getDay() !== 0) x.setDate(x.getDate() + 1);
+      const out = [];
+      for (let iso = isoDeData(x); iso <= ate; iso = isoDeData(x)) {
+        out.push(iso);
+        x.setDate(x.getDate() + 7);
+      }
+      return out;
+    }
+
+    // Gera os domingos do período para uma sala. Começa depois do último professor gravado antes do De
+    // (regra 8.1), pula quem não está marcado e quem está ausente naquele domingo (regra 3).
+    async function gerarRodizioSala(sala, ativos, de, ate, excl, recessos) {
+      const ordem = Array.isArray(sala.professores) ? sala.professores : [];
+      const ausencias = sala.ausencias || [];
+      // BD-014 (escalaEbd, leitura por salaId): histórico da sala para continuar a sequência
+      const snap = await getDocs(query(collection(db, "escalaEbd"), where("salaId", "==", sala.id)));
+      const existentes = {};
+      let anterior = null;
+      snap.forEach((x) => {
+        const e = x.data();
+        existentes[e.data] = e.professorUid ? { uid: e.professorUid, nome: e.professorNome || e.professorUid } : null;
+        if (e.data < de && e.professorUid && (!anterior || e.data > anterior.data)) anterior = { data: e.data, uid: e.professorUid };
+      });
+      let p = 0;
+      if (anterior) {
+        const i = ordem.findIndex((q) => q.uid === anterior.uid);
+        if (i >= 0) p = (i + 1) % ordem.length;
+      }
+      const linhas = [];
+      for (const data of domingosEntreRodizio(de, ate)) {
+        // Recesso (1.4 seção 11): sem professor, e o ponteiro não avança
+        if (recessos && recessos.has(data)) {
+          linhas.push({ data: data, uid: "", nome: "", recesso: true });
+          continue;
+        }
+        let escolhido = -1;
+        for (let k = 0; k < ordem.length; k++) {
+          const idx = (p + k) % ordem.length;
+          const q = ordem[idx];
+          if (!ativos.includes(q.uid)) continue;
+          if (ausencias.some((x) => x.uid === q.uid && x.de <= data && data <= x.ate)) continue;
+          // Regra de conflito (1.4 seção 10): o professor já está como principal em outra sala neste domingo
+          if (excl && excl[data] && excl[data].has(q.uid)) continue;
+          escolhido = idx;
+          break;
+        }
+        if (escolhido < 0) {
+          linhas.push({ data: data, uid: "", nome: "" });
+          p = (p + 1) % Math.max(ordem.length, 1);
+          continue;
+        }
+        linhas.push({ data: data, uid: ordem[escolhido].uid, nome: ordem[escolhido].nome });
+        p = (escolhido + 1) % ordem.length;
+      }
+      return { anterior: anterior, linhas: linhas, existentes: existentes };
+    }
+
+    // Papel do professor na sala (principal por padrão)
+    function papelNaSala(salaId, uid) {
+      const s = rodizioSalasCache.find((x) => x.id === salaId);
+      const p = s && Array.isArray(s.professores) ? s.professores.find((x) => x.uid === uid) : null;
+      return p && p.papel === "secundario" ? "secundario" : "principal";
+    }
+    // Ocupações de domingos: linhas da prévia que serão gravadas + registros gravados que a prévia não substitui
+    function ocupacoesRodizio() {
+      const ocup = [];
+      const substituidas = new Set();
+      rodizioPropostas.forEach((prop) => prop.linhas.forEach((l) => {
+        if (l.incluir) substituidas.add(prop.sala.id + "|" + l.data);
+      }));
+      rodizioPropostas.forEach((prop) => prop.linhas.forEach((l) => {
+        if (l.incluir && l.uid) ocup.push({ data: l.data, uid: l.uid, nome: l.nome, salaId: prop.sala.id, salaNome: prop.sala.nome, gerada: true, papel: papelNaSala(prop.sala.id, l.uid) });
+      }));
+      rodizioGravados.forEach((r) => {
+        if (substituidas.has(r.salaId + "|" + r.data)) return;
+        ocup.push({ data: r.data, uid: r.uid, nome: r.nome, salaId: r.salaId, salaNome: r.salaNome, gerada: false, papel: papelNaSala(r.salaId, r.uid) });
+      });
+      return ocup;
+    }
+    // Conflitos: o mesmo professor em duas ou mais salas no mesmo domingo (1.4 seção 10)
+    function conflitosRodizio() {
+      const grupos = {};
+      ocupacoesRodizio().forEach((o) => {
+        const k = o.data + "|" + o.uid;
+        (grupos[k] = grupos[k] || []).push(o);
+      });
+      return Object.values(grupos).filter((g) => g.length > 1);
+    }
+
+    async function montarPreviaRodizio(de, ate, ativosPorSala) {
+      // Registros já gravados no período, de todas as salas: ocupam o domingo
+      const snapPeriodo = await getDocs(query(collection(db, "escalaEbd"), where("data", ">=", de), where("data", "<=", ate)));
+      rodizioGravados = [];
+      snapPeriodo.forEach((x) => {
+        const e = x.data();
+        if (e.professorUid) rodizioGravados.push({ data: e.data, uid: e.professorUid, nome: e.professorNome || e.professorUid, salaId: e.salaId, salaNome: e.salaNome });
+      });
+
+      // Regra imperativa: principal ganha do secundário. O secundário pula o domingo e a sequência segue.
+      const excl = {};
+      let props = [];
+      for (let it = 0; it < 20; it++) {
+        props = [];
+        for (const sala of rodizioSalasCache) {
+          const ativos = ativosPorSala[sala.id];
+          if (!ativos || !ativos.length) continue;
+          const r = await gerarRodizioSala(sala, ativos, de, ate, excl[sala.id] || {}, recessosDaSala(sala.id));
+          props.push({
+            sala: sala,
+            anterior: r.anterior,
+            linhas: r.linhas.map((l) => ({ data: l.data, uid: l.uid, nome: l.nome, recesso: l.recesso === true, incluir: true, antes: r.existentes[l.data] || null }))
+          });
+        }
+        rodizioPropostas = props;
+        let mudou = false;
+        conflitosRodizio().forEach((g) => {
+          const principais = g.filter((o) => o.papel !== "secundario");
+          if (principais.length !== 1) return;
+          g.forEach((o) => {
+            if (o === principais[0] || !o.gerada || o.papel !== "secundario") return;
+            excl[o.salaId] = excl[o.salaId] || {};
+            excl[o.salaId][o.data] = excl[o.salaId][o.data] || new Set();
+            if (!excl[o.salaId][o.data].has(o.uid)) { excl[o.salaId][o.data].add(o.uid); mudou = true; }
+          });
+        });
+        if (!mudou) break;
+      }
+
+      rodizioPeriodo = { de: de, ate: ate, ativosPorSala: ativosPorSala };
+      renderPreviaRodizio();
+    }
+
+    function renderPreviaRodizio() {
+      const P = isoDeData(proximoDomingoRodizio());
+      const conflitosPrevia = conflitosRodizio();
+      previaRodizioResumo.textContent = "Período de " + dataBrDeIso(rodizioPeriodo.de) + " a " + dataBrDeIso(rodizioPeriodo.ate) + ". Cada linha é um domingo. Troque o professor, ou desmarque o domingo para não gravar.";
+      previaRodizioLista.innerHTML = "";
+      if (!rodizioPropostas.length) {
+        previaRodizioLista.innerHTML = '<p class="admin-agenda-vazio">Nenhuma sala com professores marcados.</p>';
+        return;
+      }
+      rodizioPropostas.forEach((prop) => {
+        const bloco = document.createElement("div");
+        bloco.className = "rodizio-sala";
+        const titulo = document.createElement("h4");
+        titulo.textContent = prop.sala.nome;
+        bloco.appendChild(titulo);
+        if (!prop.anterior) {
+          const av = document.createElement("p");
+          av.className = "rodizio-previa-aviso";
+          av.textContent = "Sem escala gravada antes do De: o rodízio começa pelo primeiro professor marcado da ordem.";
+          bloco.appendChild(av);
+        }
+        const ordem = Array.isArray(prop.sala.professores) ? prop.sala.professores : [];
+        let anteriorUid = prop.anterior ? prop.anterior.uid : "";
+        // Agrupa os domingos por mês (janeiro, fevereiro...) dentro da sala
+        const grupos = [];
+        prop.linhas.forEach((l) => {
+          const chave = l.data.slice(0, 7);
+          let g = grupos.find((x) => x.chave === chave);
+          if (!g) { g = { chave: chave, linhas: [] }; grupos.push(g); }
+          g.linhas.push(l);
+        });
+        grupos.forEach((g) => {
+          const [ano, mes] = g.chave.split("-");
+          const cab = document.createElement("div");
+          cab.className = "rodizio-mes-titulo";
+          cab.textContent = MESES_RODIZIO[Number(mes) - 1] + " de " + ano;
+          bloco.appendChild(cab);
+        g.linhas.forEach((l) => {
+          const linha = document.createElement("div");
+          linha.className = "rodizio-previa-linha";
+          const rotulo = document.createElement("label");
+          rotulo.className = "admin-check";
+          const chk = document.createElement("input");
+          chk.type = "checkbox";
+          chk.checked = l.incluir;
+          chk.addEventListener("change", () => { l.incluir = chk.checked; renderPreviaRodizio(); });
+          rotulo.appendChild(chk);
+          const dataEl = document.createElement("span");
+          dataEl.className = "rodizio-previa-data";
+          dataEl.textContent = dataBrDeIso(l.data);
+          const sel = document.createElement("select");
+          const vazio = document.createElement("option");
+          vazio.value = "";
+          vazio.textContent = "— sem professor —";
+          sel.appendChild(vazio);
+          ordem.forEach((q) => {
+            const op = document.createElement("option");
+            op.value = q.uid;
+            op.textContent = q.nome || q.uid;
+            sel.appendChild(op);
+          });
+          sel.value = l.uid || "";
+          sel.addEventListener("change", () => {
+            const q = ordem.find((x) => x.uid === sel.value);
+            l.uid = q ? q.uid : "";
+            l.nome = q ? (q.nome || q.uid) : "";
+            if (q) l.recesso = false; // escolher um professor tira o recesso desse domingo
+            renderPreviaRodizio();
+          });
+          linha.append(rotulo, dataEl, sel);
+          if (l.antes) {
+            const antesEl = document.createElement("span");
+            antesEl.className = "rodizio-previa-antes";
+            antesEl.textContent = "antes: " + l.antes.nome;
+            linha.appendChild(antesEl);
+          }
+          const avisos = [];
+          if (l.recesso && l.incluir && !l.uid) avisos.push("Recesso da EBD: " + textoRetornoRecesso(l.data));
+          if (l.incluir && l.uid) {
+            const grupo = conflitosPrevia.find((g) => g[0].data === l.data && g[0].uid === l.uid && g.some((o) => o.salaId === prop.sala.id));
+            if (grupo) {
+              const outras = grupo.filter((o) => o.salaId !== prop.sala.id).map((o) => o.salaNome + " (" + (o.papel === "secundario" ? "secundário" : "principal") + ")");
+              avisos.push("CONFLITO: também escalado em " + outras.join(", ") + ". Troque o professor");
+            }
+          }
+          if (l.uid && l.uid === anteriorUid) avisos.push("mesmo professor do domingo anterior");
+          if (l.incluir && l.data === P && l.antes && l.antes.uid !== l.uid) avisos.push("altera o próximo domingo: pede confirmação");
+          if (avisos.length) {
+            const av = document.createElement("span");
+            av.className = "rodizio-previa-aviso";
+            av.textContent = avisos.join(" · ");
+            linha.appendChild(av);
+          }
+          bloco.appendChild(linha);
+          anteriorUid = l.uid || "";
+        });
+        });
+        previaRodizioLista.appendChild(bloco);
+      });
+    }
+
+    // Grava só os domingos marcados (BD-004). Domingos antes do De não são tocados (BD-010).
+    // BD-004 (escalaEbd): grava um doc por domingo marcado; BD-010: domingos antes do De não são tocados
+    async function gravarPreviaRodizio() {
+      // Regra imperativa (1.4 seção 10): nenhum professor em duas salas no mesmo domingo. Bloqueia a gravação.
+      // Só bloqueia conflito que envolve uma linha que está sendo gravada (não conflitos antigos entre registros que a prévia não toca)
+      const conflitosAntes = conflitosRodizio().filter((g) => g.some((o) => o.gerada));
+      if (conflitosAntes.length) {
+        const g = conflitosAntes[0];
+        previaRodizioStatus.textContent = "Não é possível gravar: " + g[0].nome + " aparece em " + g.map((o) => o.salaNome).join(" e ") + " em " + dataBrDeIso(g[0].data) + ". Corrija a linha marcada com CONFLITO.";
+        return;
+      }
+      const gravacoes = [];
+      rodizioPropostas.forEach((prop) => prop.linhas.forEach((l) => {
+        if (!l.incluir) return;
+        gravacoes.push({
+          ref: doc(db, "escalaEbd", prop.sala.id + "_" + l.data),
+          // BD-018 (escalaEbd, campos recesso e observacao)
+          dados: Object.assign({
+            salaId: prop.sala.id,
+            salaNome: prop.sala.nome,
+            data: l.data,
+            professorUid: l.uid || null,
+            professorNome: l.nome || "",
+            recesso: !!(l.recesso && !l.uid),
+            // BD-018: tipo do recesso ("coletivo" ou "turma"); null quando não há recesso
+            recessoTipo: l.recesso && !l.uid ? tipoRecessoDe(prop.sala.id, l.data) : null,
+            atualizadoEm: serverTimestamp()
+          }, l.recesso && !l.uid ? { observacao: textoRetornoRecesso(l.data) } : {})
+        });
+      }));
+      if (!gravacoes.length) { previaRodizioStatus.textContent = "Nenhum domingo marcado para gravar."; return; }
+      previaRodizioStatus.textContent = "Gravando...";
+      try {
+        for (let i = 0; i < gravacoes.length; i += 400) {
+          const lote = writeBatch(db);
+          gravacoes.slice(i, i + 400).forEach((g) => lote.set(g.ref, g.dados));
+          await lote.commit();
+        }
+        previaRodizioConfirma.hidden = true;
+        fecharOverlay(modalPreviaRodizio);
+        window.notificar("Escala de professores gravada: " + gravacoes.length + " domingo(s).", "success");
+      } catch (err) {
+        previaRodizioStatus.textContent = "Não foi possível gravar a escala. " + (err.message || "");
+        console.error(err);
+      }
+    }
+
+    // Dupla verificação quando o período muda o próximo domingo (regra 4 da 1.4)
+    function abrirConfirmaRodizio(P) {
+      document.getElementById("previaRodizioConfirmaTexto").textContent =
+        "Prezado Administrador, hoje é " + dataPorExtensoRodizio(isoDeData(new Date())) +
+        " e esta mudança afeta a escala dos professores a partir de " + dataPorExtensoRodizio(P) +
+        ", possivelmente os professores já se preparam para esta aula.\n\nVocê tem certeza que deseja alterar a escala a partir de domingo?";
+      document.getElementById("previaRodizioProximoData").textContent = "(a partir de " + dataPorExtensoRodizio(somaDiasRodizio(P, 7)) + ")";
+      previaRodizioConfirma.hidden = false;
+    }
+    document.getElementById("btnRodizioCancelar").addEventListener("click", () => { previaRodizioConfirma.hidden = true; });
+    document.getElementById("btnRodizioJa").addEventListener("click", () => { previaRodizioConfirma.hidden = true; gravarPreviaRodizio(); });
+    document.getElementById("btnRodizioProximo").addEventListener("click", async () => {
+      previaRodizioConfirma.hidden = true;
+      const P = isoDeData(proximoDomingoRodizio());
+      const novoDe = somaDiasRodizio(P, 7);
+      if (novoDe > rodizioPeriodo.ate) {
+        previaRodizioStatus.textContent = "O Até termina antes do domingo seguinte ao próximo domingo. Ajuste o Até no modal anterior.";
+        return;
+      }
+      previaRodizioStatus.textContent = "Recalculando a partir de " + dataBrDeIso(novoDe) + ", para manter o próximo domingo...";
+      try {
+        await montarPreviaRodizio(novoDe, rodizioPeriodo.ate, rodizioPeriodo.ativosPorSala);
+        previaRodizioStatus.textContent = "Prévia recalculada a partir de " + dataBrDeIso(novoDe) + ". O próximo domingo foi mantido.";
+      } catch (err) {
+        previaRodizioStatus.textContent = "Não foi possível recalcular a prévia.";
+        console.error(err);
+      }
+    });
+
+    document.getElementById("btnAprovarPreviaRodizio").addEventListener("click", () => {
+      const P = isoDeData(proximoDomingoRodizio());
+      const mudaP = rodizioPropostas.some((prop) => prop.linhas.some((l) => l.incluir && l.data === P && l.antes && l.antes.uid !== l.uid));
+      if (mudaP) { abrirConfirmaRodizio(P); return; }
+      gravarPreviaRodizio();
+    });
+    document.getElementById("btnVoltarPreviaRodizio").addEventListener("click", () => {
+      previaRodizioConfirma.hidden = true;
+      fecharOverlay(modalPreviaRodizio);
+      abrirOverlay(modalRodizioSala);
+    });
+
+    // Gerar: valida o período e os professores, monta a prévia e leva a ela
+    document.getElementById("btnGerarRodizio").addEventListener("click", async () => {
+      const deEl = document.getElementById("rodizioDe");
+      const ateEl = document.getElementById("rodizioAte");
+      const de = lerDataIso(deEl);
+      const ate = lerDataIso(ateEl);
+      if (!de) { marcarErroRodizio(deEl); rodizioSalaStatus.textContent = "Informe o De em dd/mm/aaaa."; return; }
+      if (!ate) { marcarErroRodizio(ateEl); rodizioSalaStatus.textContent = "Informe o Até em dd/mm/aaaa."; return; }
+      if (de < isoDeData(new Date())) { marcarErroRodizio(deEl); rodizioSalaStatus.textContent = "O De não pode ser no passado."; return; }
+      if (ate < de) { marcarErroRodizio(ateEl); rodizioSalaStatus.textContent = "O Até não pode ser anterior ao De."; return; }
+      const ativosPorSala = {};
+      document.querySelectorAll(".rodizio-prof:checked").forEach((c) => {
+        (ativosPorSala[c.dataset.sala] = ativosPorSala[c.dataset.sala] || []).push(c.dataset.uid);
+      });
+      if (!Object.keys(ativosPorSala).length) { rodizioSalaStatus.textContent = "Marque ao menos um professor."; return; }
+      rodizioSalaStatus.textContent = "Gerando a prévia...";
+      try {
+        await montarPreviaRodizio(de, ate, ativosPorSala);
+        rodizioSalaStatus.textContent = "";
+        previaRodizioConfirma.hidden = true;
+        fecharOverlay(modalRodizioSala);
+        abrirOverlay(modalPreviaRodizio);
+      } catch (err) {
+        rodizioSalaStatus.textContent = "Não foi possível gerar a prévia. " + (err.message || "");
+        console.error(err);
       }
     });
 
@@ -14570,8 +15933,20 @@
       return m[3] + "-" + m[2] + "-" + m[1];
     }
 
+    // Data mínima do campo: data-cal-min-hoje (hoje) ou data-cal-min="id" (valor de outro campo)
+    function calMinimo() {
+      if (!calAlvo) return "";
+      if (calAlvo.hasAttribute("data-cal-min-hoje")) {
+        const h = new Date();
+        return h.getFullYear() + "-" + calPad2(h.getMonth() + 1) + "-" + calPad2(h.getDate());
+      }
+      if (calAlvo.dataset.calMin) return calIsoDeBr(document.getElementById(calAlvo.dataset.calMin)?.value);
+      return "";
+    }
+
     function calDesenhar() {
       const selecionado = calAlvo ? calIsoDeBr(calAlvo.value) : "";
+      const minIso = calMinimo();
       const hoje = new Date();
       const hojeIso = hoje.getFullYear() + "-" + calPad2(hoje.getMonth() + 1) + "-" + calPad2(hoje.getDate());
       const primeiroDia = new Date(calAno, calMes, 1).getDay();
@@ -14587,7 +15962,8 @@
         const classes = ["cal-dia"];
         if (iso === selecionado) classes.push("is-sel");
         if (iso === hojeIso) classes.push("is-hoje");
-        html += '<button type="button" class="' + classes.join(" ") + '" data-iso="' + iso + '">' + d + "</button>";
+        const fora = minIso && iso < minIso;
+        html += '<button type="button" class="' + classes.join(" ") + '" data-iso="' + iso + '"' + (fora ? " disabled" : "") + ">" + d + "</button>";
       }
       html += '</div><div class="cal-rodape"><button type="button" data-cal="limpar">Limpar</button><button type="button" data-cal="hoje">Hoje</button></div>';
       calPicker.innerHTML = html;
@@ -14596,7 +15972,8 @@
     function calAbrir(campo) {
       calAlvo = campo;
       const iso = calIsoDeBr(campo.value);
-      const base = iso ? new Date(iso + "T00:00:00") : new Date();
+      const ref = campo.dataset.calMesDe ? calIsoDeBr(document.getElementById(campo.dataset.calMesDe)?.value) : "";
+      const base = iso ? new Date(iso + "T00:00:00") : ref ? new Date(ref + "T00:00:00") : new Date();
       calAno = base.getFullYear();
       calMes = base.getMonth();
       calDesenhar();
@@ -14615,6 +15992,8 @@
     // Escolhe um dia: grava dd/mm/aaaa no campo e avisa a Agenda (evento change)
     function calEscolher(iso) {
       if (!calAlvo) return;
+      const min = calMinimo();
+      if (min && iso < min) return;
       const [a, m, d] = iso.split("-");
       calAlvo.value = d + "/" + m + "/" + a;
       calAlvo.dispatchEvent(new Event("change", { bubbles: true }));
@@ -14831,7 +16210,7 @@
         let escalado = "";
         if (salaId) {
           const escSnap = await getDoc(doc(db, "escalaEbd", salaId + "_" + dataAula));
-          if (escSnap.exists()) escalado = escSnap.data().professorNome || "";
+          if (escSnap.exists()) escalado = textoEscalaParaExibir(escSnap.data());
         }
         profEscaladoEl.textContent = escalado || "—";
 
@@ -14882,7 +16261,7 @@
             numero: i + 1,
             titulo: l.titulo || "",
             data: isoParaBrCard(l.data),
-            professor: esc.exists() ? (esc.data().professorNome || "") : ""
+            professor: esc.exists() ? textoEscalaParaExibir(esc.data()) : ""
           });
         }
 
@@ -14954,7 +16333,7 @@
       const salaEscala = { "infantil-1": "cordeirinhos-de-cristo", "infantil-2": "estrela-da-manha", "adolescentes": "manancial", "jovens": "renacer-em-cristo", "adulto-varoes": "sacerdotes-de-cristo", "adulto-feminino": "colunas-da-verdade", "novos-convertidos": "novos-convertidos" }[turmaId];
       const snapshot = await getDocs(query(collection(db, "escalaEbd"), where("salaId", "==", salaEscala)));
       const escalas = snapshot.docs
-        .map((d) => ({ data: d.id.slice(salaEscala.length + 1), professor: d.data().professorNome || "" }))
+        .map((d) => ({ data: d.id.slice(salaEscala.length + 1), professor: textoEscalaParaExibir(d.data()) }))
         .filter((e) => e.data)
         .sort((a, b) => a.data.localeCompare(b.data))
         .map((e) => ({ rotulo: e.data.split("-").reverse().join("/"), professor: e.professor }));

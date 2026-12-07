@@ -55,6 +55,7 @@ export async function buscarRegrasCultos() {
   };
 }
 
+// BD-006 (agenda_meta/regras_cultos): documento de configuração do calendário de cultos
 export async function salvarRegrasCultos(regras) {
   await setDoc(doc(db, "agenda_meta", "regras_cultos"), {
     cultoDominicalHora: regras.cultoDominicalHora,

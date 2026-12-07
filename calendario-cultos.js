@@ -1,11 +1,12 @@
 // calendario-cultos.js - Gerador do calendário de cultos da Congregação (função pura, sem Firebase).
 //
-// Regras documentadas na Obsidian, 1.1 "Regras do calendário de cultos".
-// Ordem de prioridade: Agenda do Setor > pré-congresso > congresso geral >
-// evitar no mês > regras fixas > rodízio dos departamentos.
+// Regras de negócio: Obsidian e ADPF-Doc, nota 1.3 (cultos) e 1.5 (termos).
+// Ordem de aplicação (detalhada na 1.3, seção "Lógica da geração"):
+// pré-congresso do Campo > Santa Ceia > Consagração > Missões > Família > rodízio,
+// com compensação de congresso geral no mês seguinte.
 //
 // Entrada: intervalo [de, ate] (ISO "AAAA-MM-DD") e a lista de compromissos já
-// existentes (Congregação e Setor). Saída: propostas novas (ainda não salvas) e
+// existentes (Congregação e Campo, este último com escopo "setor"). Saída: propostas novas (ainda não salvas) e
 // os dias ignorados, com o motivo. Quem chama decide se salva.
 
 export const DEPARTAMENTOS_CICLO = [

@@ -37,8 +37,23 @@
 
   const campoDoEvento = (e) => (e.target.closest ? e.target.closest("input[data-data-br]") : null);
 
+  // Data mínima aceita pelo campo: data-cal-min-hoje (hoje) ou data-cal-min="id" (valor de outro campo)
+  function minimoDoAlvo() {
+    if (!alvo) return "";
+    if (alvo.hasAttribute("data-cal-min-hoje")) {
+      const h = new Date();
+      return h.getFullYear() + "-" + pad2(h.getMonth() + 1) + "-" + pad2(h.getDate());
+    }
+    if (alvo.dataset.calMin) {
+      const r = document.getElementById(alvo.dataset.calMin);
+      return r ? window.dataBrParaIso(r.value) : "";
+    }
+    return "";
+  }
+
   function desenhar() {
     const selecionado = alvo ? window.dataBrParaIso(alvo.value) : "";
+    const minIso = minimoDoAlvo();
     const hoje = new Date();
     const hojeIso = hoje.getFullYear() + "-" + pad2(hoje.getMonth() + 1) + "-" + pad2(hoje.getDate());
     const primeiroDia = new Date(ano, mes, 1).getDay();
@@ -54,7 +69,8 @@
       const classes = ["cal-dia"];
       if (iso === selecionado) classes.push("is-sel");
       if (iso === hojeIso) classes.push("is-hoje");
-      html += '<button type="button" class="' + classes.join(" ") + '" data-iso="' + iso + '">' + d + "</button>";
+      const fora = minIso && iso < minIso;
+      html += '<button type="button" class="' + classes.join(" ") + '" data-iso="' + iso + '"' + (fora ? " disabled" : "") + ">" + d + "</button>";
     }
     html += '</div><div class="cal-rodape"><button type="button" data-cal="limpar">Limpar</button><button type="button" data-cal="hoje">Hoje</button></div>';
     picker.innerHTML = html;
@@ -68,7 +84,8 @@
   function abrir(campo) {
     alvo = campo;
     const iso = window.dataBrParaIso(campo.value);
-    const base = iso ? new Date(iso + "T00:00:00") : new Date();
+    const ref = campo.dataset.calMesDe ? window.dataBrParaIso(document.getElementById(campo.dataset.calMesDe)?.value) : "";
+    const base = iso ? new Date(iso + "T00:00:00") : ref ? new Date(ref + "T00:00:00") : new Date();
     ano = base.getFullYear();
     mes = base.getMonth();
     desenhar();
@@ -82,6 +99,8 @@
   // Escolhe o dia: grava dd/mm/aaaa e avisa a página (evento change)
   function escolher(iso) {
     if (!alvo) return;
+    const min = minimoDoAlvo();
+    if (min && iso < min) return;
     alvo.value = window.isoParaDataBr(iso);
     alvo.dispatchEvent(new Event("change", { bubbles: true }));
     fechar();

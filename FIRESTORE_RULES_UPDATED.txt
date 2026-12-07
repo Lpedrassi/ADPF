@@ -154,6 +154,11 @@ service cloud.firestore {
       allow read: if true;
       allow write: if isAdmin();
     }
+    // Recessos da EBD (domingos sem aula, para toda a EBD ou para salas específicas)
+    match /recessosEbd/{recessoId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
     match /caixaMovimentacoes/{movimentacaoId} {
       allow read, write: if aprovado() && (isAdmin() || isAdministrativo());
     }
