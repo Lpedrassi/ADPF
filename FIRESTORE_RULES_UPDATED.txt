@@ -15,9 +15,11 @@ service cloud.firestore {
         get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.perfil == "admin";
     }
 
+    // Administrador Master também conta como administrativo (vale em todas as regras que usam isAdministrativo())
     function isAdministrativo() {
       return aprovado() &&
-        get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.perfil == "administrativo";
+        (get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.perfil == "administrativo" ||
+         get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.perfil == "admin");
     }
 
     function podeEscalarNaSala(salaId) {
@@ -52,8 +54,9 @@ service cloud.firestore {
       );
       // Atualização: o admin altera tudo. A própria pessoa altera os seus dados, mas não perfil nem cadastroPendente,
       // e pode desativar a própria conta (ativo: false), nunca reativá-la.
+      // Admin não troca o próprio perfil (evita perder o acesso de Administrador Master sem querer)
       allow update: if request.auth != null && (
-        isAdmin() ||
+        (isAdmin() && !(request.auth.uid == userId && request.resource.data.perfil != "admin")) ||
         (request.auth.uid == userId &&
          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['perfil', 'cadastroPendente']) &&
          (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['ativo']) || request.resource.data.ativo == false))

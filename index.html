@@ -469,7 +469,7 @@
   #poolModalCorpo .pool-linha-datas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   #poolModalCorpo .pool-linha-datas input { margin-top: 8px; }
   #poolModalCorpo .sala-professores-checkbox-linha { font-size: 14px; color: var(--ink); }
-  .escala-linha { display: grid; grid-template-columns: 100px 1fr 1fr 190px; gap: 8px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--border-strong); font-size: 13px; }
+  .escala-linha { display: grid; grid-template-columns: 130px 1fr 1fr 190px; gap: 8px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--border-strong); font-size: 13px; }
   .escala-linha.escala-header { font-weight: 700; color: var(--muted); font-size: 11px; text-transform: uppercase; }
   .perfil-readonly { opacity: 0.65; cursor: not-allowed; }
   .perfil-header-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -2151,7 +2151,13 @@
       <div>
         <label for="gerenciarPerfilEditPerfil">Perfil</label>
         <select id="gerenciarPerfilEditPerfil"></select>
+        <p class="login-note" id="gerenciarPerfilEditPerfilAviso" style="margin:4px 0 0;" hidden>Você não pode trocar o próprio perfil, para não perder o acesso.</p>
       </div>
+
+      <label class="admin-check">
+        <input type="checkbox" id="gerenciarPerfilEditProfessorEbd">
+        Também é professor da EBD (aparece em Professores por Turma, mesmo com outro perfil)
+      </label>
 
       <div class="perfil-secao-titulo">Endereço</div>
       <div class="perfil-grid-2">
@@ -3946,6 +3952,18 @@
       </button>
     </div>
 
+    <hr style="border:0;border-top:1px solid var(--border-strong);margin:20px 0;">
+    <div class="professor-canvas-grid">
+      <button type="button" class="professor-canvas-card" id="btnCriarRodizioSala">
+        <span class="professor-canvas-titulo">Gerar escala de professor</span>
+        <span class="professor-canvas-sub">Gera o rodízio de um período, com prévia antes de gravar</span>
+      </button>
+      <button type="button" class="professor-canvas-card" id="btnExcluirEscalaProfessores">
+        <span class="professor-canvas-titulo">Excluir escala de professores</span>
+        <span class="professor-canvas-sub">Apaga datas da escala já gravada, a partir da lista de Gerenciar Escala</span>
+      </button>
+    </div>
+
     <div id="canvaSalaListas" class="canva-sanfona-conteudo">
       <p class="admin-agenda-info"><strong>Lista de ausências da EBD</strong>: os motivos aparecem na Chamada do Professor e nos relatórios de todo o site. Ao renomear ou excluir um motivo, os relatórios antigos são mantidos.</p>
       <div class="admin-form">
@@ -4037,10 +4055,11 @@
     </div>
 
     <div id="canvaSalaExtra" class="canva-sanfona-conteudo">
-      <p class="admin-agenda-info">Monte o rodízio de professores: escolha o Trimestre e o Mês, e defina quem dá aula em cada Sala, Domingo a Domingo.</p>
-      <div style="display:flex;justify-content:flex-end;margin-bottom:12px;">
-        <button type="button" id="btnCriarRodizioSala" class="btn-admin">Criar rodízio de sala</button>
+      <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+        <button type="button" id="btnCancelarExclusaoEscala" class="btn-admin" hidden>Cancelar exclusão</button>
+        <button type="button" id="btnGravarExclusaoEscala" class="btn-admin" hidden>Gravar exclusão</button>
       </div>
+      <p id="escalaExcluirAviso" class="admin-agenda-info" hidden>Marque as datas que quer apagar. Só são apagadas as datas que já têm escala gravada.</p>
       <div class="admin-form-linha escala-filtro-linha">
         <div class="escala-filtro">
           <span class="escala-filtro-rotulo">Ano</span>
@@ -8506,6 +8525,11 @@
             if ((u.perfil || "convidado") === valor) opt.selected = true;
             select.appendChild(opt);
           });
+          // Ninguém troca o próprio perfil (evita ficar sem acesso ao site)
+          if (auth.currentUser && u.uid === auth.currentUser.uid) {
+            select.disabled = true;
+            select.title = "Você não pode trocar o próprio perfil";
+          }
           select.addEventListener("change", async () => {
             select.disabled = true;
             if (statusItemEl.__timeout) clearTimeout(statusItemEl.__timeout);
@@ -8606,6 +8630,8 @@
       const editarBairro = document.getElementById("gerenciarPerfilEditBairro");
       const editarCidade = document.getElementById("gerenciarPerfilEditCidade");
       const editarAtivo = document.getElementById("gerenciarPerfilEditAtivo");
+      const editarProfEbd = document.getElementById("gerenciarPerfilEditProfessorEbd");
+      const editarPerfilAviso = document.getElementById("gerenciarPerfilEditPerfilAviso");
       const editarMensagem = document.getElementById("gerenciarPerfilEditMensagem");
       const editarBtnSalvar = document.getElementById("gerenciarPerfilEditBtnSalvar");
       const editarTitulo = document.getElementById("gerenciarPerfilEditTitulo");
@@ -8738,6 +8764,7 @@
           telefone: editarTelefone.value.trim(),
           dataNascimento: dataBrParaIsoEditar(editarDataNascimento.value),
           perfil: editarPerfilSelect.value,
+          professorEbd: editarProfEbd.checked,
           ativo: editarAtivo.checked,
           // Salvar no modal valida o cadastro: some o alerta de "novo usuário"
           cadastroPendente: false,
@@ -8874,6 +8901,11 @@
         editarTelefone.value = formatarTelefoneDDD(usuario.telefone || "");
         editarDataNascimento.value = dataIsoParaBrEditar(usuario.dataNascimento);
         editarPerfilSelect.value = usuario.perfil || "convidado";
+        // Próprio perfil: travado (senão a pessoa perde o acesso sem querer)
+        const ehProprioUsuario = !!(auth.currentUser && auth.currentUser.uid === usuario.uid);
+        editarPerfilSelect.disabled = ehProprioUsuario;
+        editarPerfilAviso.hidden = !ehProprioUsuario;
+        editarProfEbd.checked = usuario.professorEbd === true;
         const end = usuario.endereco || {};
         editarCep.value = end.cep || "";
         editarNumero.value = end.numero || "";
@@ -9443,7 +9475,8 @@
         professoresCache = [];
         usuariosSnap.forEach((d) => {
           const u = d.data();
-          if (u.perfil === "professor" && u.ativo !== false) {
+          // Professores da EBD: perfil "professor" ou a marcação "Também é professor da EBD" (qualquer perfil)
+          if ((u.perfil === "professor" || u.professorEbd === true) && u.ativo !== false) {
             professoresCache.push({ uid: d.id, nome: [u.nome, u.sobrenome].filter(Boolean).join(" ") || u.email || d.id });
           }
         });
@@ -9859,7 +9892,7 @@
       const listaNova = salasCache.some((s) => s.id === sala.id) ? salasCache.map((s) => (s.id === sala.id ? salaNova : s)) : salasCache.concat([salaNova]);
       const calc = calcularEscalasGerais(listaNova, efetivoEm);
       if (calc.erros.length) { await avisarNaoGravado(calc.erros); return false; }
-      if (!(await confirmarMudancasEscala(await resumoMudancasEscala(listaNova, calc.grades, efetivoEm)))) return false;
+      if (!(await confirmarMudancasEscala(await resumoMudancasEscala(listaNova, calc.grades, efetivoEm, calc.conflitos)))) return false;
 
       // BD-001 (escalaCiclo), BD-002 (professores: a ordem é o rodízio)
       await updateDoc(doc(db, "salas", sala.id), {
@@ -9936,6 +9969,8 @@
       const excl = {};
       let grades = {};
       let ciclos = {};
+      // Cada conflito resolvido entre salas (para explicar na confirmação, sem listar salas sem motivo)
+      const conflitos = [];
       for (let it = 0; it < 30; it++) {
         grades = {};
         ciclos = {};
@@ -9975,13 +10010,22 @@
           ordenados.slice(1).forEach((o) => {
             excl[o.salaId] = excl[o.salaId] || {};
             excl[o.salaId][o.data] = excl[o.salaId][o.data] || new Set();
-            if (!excl[o.salaId][o.data].has(o.uid)) { excl[o.salaId][o.data].add(o.uid); mudou = true; }
+            if (!excl[o.salaId][o.data].has(o.uid)) {
+              excl[o.salaId][o.data].add(o.uid);
+              mudou = true;
+              conflitos.push({
+                data: o.data,
+                nome: o.nome,
+                vence: { id: vence.salaId, nome: vence.salaNome, papel: vence.papel, prioridade: vence.prioridade },
+                perde: { id: o.salaId, nome: o.salaNome, papel: o.papel, prioridade: o.prioridade }
+              });
+            }
           });
         });
-        if (erros.length) return { grades: grades, erros: erros, ciclos: ciclos };
-        if (!mudou) return { grades: grades, erros: [], ciclos: ciclos };
+        if (erros.length) return { grades: grades, erros: erros, ciclos: ciclos, conflitos: conflitos };
+        if (!mudou) return { grades: grades, erros: [], ciclos: ciclos, conflitos: conflitos };
       }
-      return { grades: grades, erros: [{ texto: "Não foi possível fechar a escala de todas as salas. Revise os professores." }], ciclos: ciclos };
+      return { grades: grades, erros: [{ texto: "Não foi possível fechar a escala de todas as salas. Revise os professores." }], ciclos: ciclos, conflitos: conflitos };
     }
     // Pop-up genérico de aviso ou confirmação. Devolve o valor do botão escolhido.
     function mostrarAvisoEscala(titulo, texto, botoes) {
@@ -10079,7 +10123,7 @@
       });
     }
     // Quantos domingos cada sala vai mudar, a partir da data efetiva (compara com o que já está gravado)
-    async function resumoMudancasEscala(lista, grades, efetivoEm) {
+    async function resumoMudancasEscala(lista, grades, efetivoEm, conflitos) {
       const snap = await getDocs(query(collection(db, "escalaEbd"), where("data", ">=", efetivoEm)));
       const atuais = {};
       snap.forEach((x) => { atuais[x.id] = x.data(); });
@@ -10091,18 +10135,46 @@
         const novoRec = g.recesso === true;
         const atualRec = atual.recesso === true;
         if (novoUid === atualUid && novoRec === atualRec) return;
-        const r = porSala[s.id] || (porSala[s.id] = { nome: s.nome, n: 0, primeira: g.data });
+        const r = porSala[s.id] || (porSala[s.id] = { id: s.id, nome: s.nome, n: 0, primeira: g.data });
         r.n += 1;
         if (g.data < r.primeira) r.primeira = g.data;
       }));
-      return Object.values(porSala).sort((a, b) => a.nome.localeCompare(b.nome));
+      return {
+        conflitos: (conflitos || []).filter((c) => c.data >= efetivoEm),
+        salas: Object.values(porSala).sort((a, b) => a.nome.localeCompare(b.nome))
+      };
     }
-    // Confirmação única: lista as salas que mudam. Devolve true se o admin confirmar.
+    // Texto do motivo de um conflito entre salas (mesmo professor como principal/secundário ou com prioridades)
+    function motivoConflito(c) {
+      const papel = (p) => (p === "secundario" ? "secundário" : "principal");
+      if (c.vence.papel !== c.perde.papel) {
+        return c.nome + " é " + papel(c.vence.papel) + " em " + c.vence.nome + " e " + papel(c.perde.papel) + " em " + c.perde.nome + "; o principal tem preferência";
+      }
+      const base = c.nome + " está como " + papel(c.vence.papel) + " nas duas salas";
+      if (Number.isFinite(c.vence.prioridade) && Number.isFinite(c.perde.prioridade)) {
+        return base + "; " + c.vence.nome + " tem prioridade " + c.vence.prioridade + " e " + c.perde.nome + " tem prioridade " + c.perde.prioridade;
+      }
+      return base + "; " + c.vence.nome + " tem a prioridade definida";
+    }
+    // Confirmação única: só mostra o que é afetado e o motivo. Devolve true se o admin confirmar.
     async function confirmarMudancasEscala(resumo) {
-      if (!resumo.length) return true;
-      const linhas = resumo.map((r) => "• " + r.nome);
+      const conflitos = resumo.conflitos || [];
+      const perdedoras = new Set(conflitos.map((c) => c.perde.id));
+      const outras = resumo.salas.filter((r) => !perdedoras.has(r.id));
+      if (!conflitos.length && !outras.length) return true;
+      const blocos = [];
+      if (conflitos.length) {
+        blocos.push("Conflitos entre salas:");
+        conflitos.forEach((c) => {
+          blocos.push("• Conflito entre " + c.vence.nome + " e " + c.perde.nome + " no domingo " + formatarData(c.data) + ": " + motivoConflito(c) + ". " + c.perde.nome + " pula este domingo e a escala dela segue a partir daí.");
+        });
+      }
+      if (outras.length) {
+        blocos.push((conflitos.length ? "\n" : "") + "Salas com mudança de professores, ausências ou recesso:");
+        outras.forEach((r) => blocos.push("• " + r.nome + " (a partir de " + formatarData(r.primeira) + ")"));
+      }
       const escolha = await mostrarAvisoEscala("Confirmar alteração da escala",
-        "Esta mudança altera a escala destas salas:\n\n" + linhas.join("\n") + "\n\nConfirma a alteração?",
+        blocos.join("\n") + "\n\nConfirma a alteração?",
         [
           { texto: "Cancelar", valor: false },
           { texto: "Confirmar", valor: true, principal: true }
@@ -10206,7 +10278,7 @@
         const listaNova = salasCache.map((s) => (s.id === sala.id ? salaNova : s));
         const calc = calcularEscalasGerais(listaNova, inicioGravacao);
         if (calc.erros.length) { await avisarNaoGravado(calc.erros); return; }
-        if (!(await confirmarMudancasEscala(await resumoMudancasEscala(listaNova, calc.grades, inicioGravacao)))) return;
+        if (!(await confirmarMudancasEscala(await resumoMudancasEscala(listaNova, calc.grades, inicioGravacao, calc.conflitos)))) return;
         await updateDoc(doc(db, "salas", sala.id), { ausencias: novas });
         await gravarEscalasGerais(listaNova, calc.grades, calc.ciclos);
         window.notificar(mensagem, "success");
@@ -10666,7 +10738,7 @@
           await avisarNaoGravado(calc.erros);
           return;
         }
-        if (!(await confirmarMudancasEscala(await resumoMudancasEscala(salasCache, calc.grades, r.data)))) {
+        if (!(await confirmarMudancasEscala(await resumoMudancasEscala(salasCache, calc.grades, r.data, calc.conflitos)))) {
           recessosCache = recessosCache.filter((x) => x !== novo);
           return;
         }
@@ -10694,7 +10766,7 @@
         await avisarNaoGravado(calc.erros);
         return;
       }
-      if (!(await confirmarMudancasEscala(await resumoMudancasEscala(salasCache, calc.grades, r.data)))) {
+      if (!(await confirmarMudancasEscala(await resumoMudancasEscala(salasCache, calc.grades, r.data, calc.conflitos)))) {
         recessosCache = antes;
         return;
       }
@@ -10905,6 +10977,10 @@
         mesAtualEl.textContent = NOMES_MES[mesIndex];
       }
 
+      // Modo "Excluir escala de professores": checkbox ao lado de cada data que tem escala gravada
+      let modoExcluir = false;
+      const selecionadasExcluir = new Set();
+      let checksExcluir = [];
       async function renderGrade() {
         atualizarRotulos();
         popularSalasFiltro();
@@ -10957,6 +11033,22 @@
             span.textContent = t;
             header.appendChild(span);
           });
+          checksExcluir = [];
+          if (modoExcluir) {
+            // "Marcar todas": marca as datas com escala gravada que estão na tela
+            const marcarTodas = document.createElement("label");
+            marcarTodas.style.cssText = "display:flex;align-items:center;gap:6px;cursor:pointer;";
+            const chkTodas = document.createElement("input");
+            chkTodas.type = "checkbox";
+            chkTodas.addEventListener("change", () => {
+              checksExcluir.forEach(({ chave, chk }) => {
+                chk.checked = chkTodas.checked;
+                if (chkTodas.checked) selecionadasExcluir.add(chave); else selecionadasExcluir.delete(chave);
+              });
+            });
+            marcarTodas.append(chkTodas, document.createTextNode("Data"));
+            header.replaceChild(marcarTodas, header.firstChild);
+          }
           gradeEl.appendChild(header);
 
           domingosMes.forEach((domingo) => {
@@ -10980,6 +11072,8 @@
 
               const chave = sala.id + "_" + dataISO;
               const atribuicaoAtual = escalaPorChave[chave];
+              // Sem professor definido (e sem recesso), a data não aparece na listagem
+              if (!atribuicaoAtual || (!atribuicaoAtual.professorUid && atribuicaoAtual.recesso !== true)) return;
               const professoresDaSala = nomesProfessoresDaSala(sala);
               const select = document.createElement("select");
               select.className = "admin-perfis-item-select";
@@ -11025,6 +11119,22 @@
                 }
               });
 
+              if (modoExcluir) {
+                // Regra: não se exclui escala do passado; só a partir de hoje
+                const existe = !!escalaPorChave[chave] && dataISO >= paraISO(new Date());
+                const chk = document.createElement("input");
+                chk.type = "checkbox";
+                chk.disabled = !existe;
+                chk.title = existe ? "" : "Escala passada ou sem escala gravada: não pode ser excluída";
+                chk.checked = existe && selecionadasExcluir.has(chave);
+                chk.style.marginRight = "6px";
+                chk.addEventListener("change", () => {
+                  if (chk.checked) selecionadasExcluir.add(chave); else selecionadasExcluir.delete(chave);
+                });
+                if (existe) checksExcluir.push({ chave: chave, chk: chk });
+                dataEl.insertBefore(chk, dataEl.firstChild);
+                select.disabled = true;
+              }
               linha.appendChild(dataEl);
               linha.appendChild(turmaEl);
               linha.appendChild(licaoEl);
@@ -11032,6 +11142,9 @@
               gradeEl.appendChild(linha);
             });
           });
+          if (!gradeEl.querySelector(".escala-linha:not(.escala-header)")) {
+            gradeEl.insertAdjacentHTML("beforeend", '<div class="admin-agenda-vazio">Nenhuma escala gravada neste período.</div>');
+          }
         } catch (err) {
           gradeEl.innerHTML = '<div class="admin-agenda-vazio">Não foi possível carregar a escala.</div>';
           statusEl.textContent = "Não foi possível carregar a escala. " + (err.message || "");
@@ -11066,6 +11179,78 @@
       });
 
       salaSelect?.addEventListener("change", renderGrade);
+
+      // Botões do modo de exclusão
+      const btnExcluirEscala = document.getElementById("btnExcluirEscalaProfessores");
+      const btnCriarRodizio = document.getElementById("btnCriarRodizioSala");
+      const btnGravarExclusao = document.getElementById("btnGravarExclusaoEscala");
+      const btnCancelarExclusao = document.getElementById("btnCancelarExclusaoEscala");
+      const avisoExclusao = document.getElementById("escalaExcluirAviso");
+      function ajustarBotoesExclusao() {
+        // Cards grandes: display direto (o CSS de .professor-canvas-card pode anular o atributo hidden)
+        if (btnCriarRodizio) btnCriarRodizio.style.display = modoExcluir ? "none" : "";
+        if (btnExcluirEscala) btnExcluirEscala.style.display = modoExcluir ? "none" : "";
+        if (btnGravarExclusao) btnGravarExclusao.hidden = !modoExcluir;
+        if (btnCancelarExclusao) btnCancelarExclusao.hidden = !modoExcluir;
+        if (avisoExclusao) avisoExclusao.hidden = !modoExcluir;
+      }
+      btnExcluirEscala?.addEventListener("click", () => {
+        modoExcluir = true;
+        selecionadasExcluir.clear();
+        // Abre a lista de Gerenciar Escala, onde estão os checkboxes
+        document.querySelectorAll("#areaCadastroSalas .canva-sanfona-conteudo").forEach((el) => el.classList.remove("aberto"));
+        document.getElementById("canvaSalaExtra")?.classList.add("aberto");
+        ajustarBotoesExclusao();
+        renderGrade();
+      });
+      btnCancelarExclusao?.addEventListener("click", () => {
+        modoExcluir = false;
+        selecionadasExcluir.clear();
+        ajustarBotoesExclusao();
+        renderGrade();
+      });
+      btnGravarExclusao?.addEventListener("click", async () => {
+        const chaves = [...selecionadasExcluir];
+        const hojeIso = paraISO(new Date());
+        if (chaves.some((c) => c.slice(-10) < hojeIso)) {
+          statusEl.textContent = "Não é possível excluir escalas de datas passadas. Desmarque essas datas e tente de novo.";
+          statusEl.className = "admin-agenda-status erro";
+          return;
+        }
+        if (!chaves.length) {
+          statusEl.textContent = "Marque ao menos uma data com escala gravada.";
+          statusEl.className = "admin-agenda-status erro";
+          return;
+        }
+        const datas = chaves.map((c) => c.slice(-10)).sort();
+        const confirmou = await mostrarAvisoEscala("Excluir escala de professores",
+          "Serão apagadas " + chaves.length + " escala(s) gravada(s), de " + formatarData(datas[0]) + " a " + formatarData(datas[datas.length - 1]) + ".\n\nIsso não pode ser desfeito. Confirma a exclusão?",
+          [
+            { texto: "Cancelar", valor: false },
+            { texto: "Excluir", valor: true, principal: true }
+          ]);
+        if (confirmou !== true) return;
+        btnGravarExclusao.disabled = true;
+        try {
+          for (let i = 0; i < chaves.length; i += 400) {
+            const lote = writeBatch(db);
+            chaves.slice(i, i + 400).forEach((c) => lote.delete(doc(db, "escalaEbd", c)));
+            await lote.commit();
+          }
+          statusEl.textContent = chaves.length + " escala(s) excluída(s).";
+          statusEl.className = "admin-agenda-status ok";
+          modoExcluir = false;
+          selecionadasExcluir.clear();
+          ajustarBotoesExclusao();
+          await renderGrade();
+        } catch (err) {
+          statusEl.textContent = "Não foi possível excluir. " + (err.message || "");
+          statusEl.className = "admin-agenda-status erro";
+          console.error(err);
+        } finally {
+          btnGravarExclusao.disabled = false;
+        }
+      });
 
       renderGradeEscala = renderGrade;
       renderGrade();
@@ -15458,8 +15643,11 @@
         });
         rodizioSalasCache = salas;
         rodizioSalaStatus.textContent = salas.length ? "" : "Nenhuma sala cadastrada.";
-        document.getElementById("rodizioDe").value = isoParaDataBrLocal(await primeiroDomingoSemEscalaRodizio(salas));
-        document.getElementById("rodizioAte").value = "";
+        const primeiroSemEscala = await primeiroDomingoSemEscalaRodizio(salas);
+        document.getElementById("rodizioDe").value = isoParaDataBrLocal(primeiroSemEscala);
+        // Até sugerido: último dia do mês do De (evita gerar até datas muito distantes sem querer)
+        const [anoDe, mesDe] = primeiroSemEscala.split("-").map(Number);
+        document.getElementById("rodizioAte").value = isoParaDataBrLocal(isoDeData(new Date(anoDe, mesDe, 0)));
         salas.forEach((sala) => {
           const bloco = document.createElement("div");
           bloco.className = "rodizio-sala";
@@ -15889,8 +16077,8 @@
       const ateEl = document.getElementById("rodizioAte");
       const de = lerDataIso(deEl);
       const ate = lerDataIso(ateEl);
-      if (!de) { marcarErroRodizio(deEl); rodizioSalaStatus.textContent = "Informe o De em dd/mm/aaaa."; return; }
-      if (!ate) { marcarErroRodizio(ateEl); rodizioSalaStatus.textContent = "Informe o Até em dd/mm/aaaa."; return; }
+      if (!de) { marcarErroRodizio(deEl); deEl.scrollIntoView({ block: "center", behavior: "smooth" }); rodizioSalaStatus.textContent = "Informe o De em dd/mm/aaaa."; return; }
+      if (!ate) { marcarErroRodizio(ateEl); ateEl.scrollIntoView({ block: "center", behavior: "smooth" }); rodizioSalaStatus.textContent = "Informe o Até em dd/mm/aaaa."; return; }
       if (de < isoDeData(new Date())) { marcarErroRodizio(deEl); rodizioSalaStatus.textContent = "O De não pode ser no passado."; return; }
       if (ate < de) { marcarErroRodizio(ateEl); rodizioSalaStatus.textContent = "O Até não pode ser anterior ao De."; return; }
       const ativosPorSala = {};
