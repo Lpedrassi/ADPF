@@ -1304,6 +1304,14 @@
   .admin-agenda-item-dept { font-size: 11.5px; color: var(--muted); }
 
   .admin-perfis-lista { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; max-height: 520px; overflow-y: auto; }
+  /* Gerenciar EBD: cards fechados saem do fluxo. Antes, o conteúdo deles (ex.: Lições) estendia a rolagem da página e deixava um espaço vazio embaixo */
+  #areaCadastroSalas .canva-sanfona-conteudo:not(.aberto) { display: none; }
+  /* Desktop: a lista de Gerenciar EBD vai até o fim da tela (altura é ajustada por ajustarAlturaGerenciarEbd) */
+  @media (min-width: 901px) {
+    #areaCadastroSalas.portal-section.ativo { margin-bottom: 0; }
+    #areaCadastroSalas #gerenciarSalasLista.admin-perfis-lista,
+    #areaCadastroSalas #gerenciarTurmaLista.admin-perfis-lista { min-height: 420px; }
+  }
   .admin-perfis-item {
     display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--bg); border: 1px solid var(--border);
     border-radius: 10px; padding: 10px 14px; font-size: 13px;
@@ -5363,6 +5371,7 @@
     if (areaId === "areaCadastroSalas") {
       if (window.__recarregarGerenciarSalas) window.__recarregarGerenciarSalas();
       if (window.__recarregarGerenciarLicoesSalas) window.__recarregarGerenciarLicoesSalas();
+      ajustarAlturaGerenciarEbd();
     }
     if (areaId === "areaPostsSite" && window.__recarregarPostsSite) window.__recarregarPostsSite();
     if (areaId === "areaProfessor" && window.__recolherAreaProfessor) window.__recolherAreaProfessor();
@@ -9375,6 +9384,82 @@
     return "Recesso desta turma";
   }
 
+    function isoParaData(iso) {
+      const [a, m, d] = iso.split("-").map(Number);
+      return new Date(Date.UTC(a, m - 1, d));
+    }
+
+    function isoSomaDias(iso, dias) {
+      const dt = isoParaData(iso);
+      dt.setUTCDate(dt.getUTCDate() + dias);
+      return dt.toISOString().slice(0, 10);
+    }
+
+    function formatarData(iso) {
+      const [a, m, d] = iso.split("-");
+      return d + "/" + m + "/" + a;
+    }
+
+    // ----- Escala com ausências -----
+    // Regra: a escala segue a ordem do pool. Na data em que o professor da vez está ausente,
+    // a aula vai para o próximo disponível da ordem, e o rodízio continua a partir de quem assumiu.
+    // Sem ausências, a sequência é a mesma de professorNoCiclo.
+    // Recesso (1.4 seção 11): no domingo de recesso não há escala e o ponteiro NÃO avança.
+    // Depois do recesso, volta o mesmo professor que estaria escalado naquele domingo.
+    // excl: domingos em que um professor não pode dar aula nesta sala (conflito com principal de outra sala, 1.4 seção 10)
+    // Quem volta de ausência assume a vez no primeiro domingo disponível após o fim da ausência (1.4 seção 3).
+    // prevData: último domingo já processado. Devolve o índice de quem volta em data, ou -1.
+    function indiceRetornoAusente(ordem, ausencias, data, prevData, disponivel) {
+      for (let idx = 0; idx < ordem.length; idx++) {
+        const uid = ordem[idx].uid;
+        const volta = (ausencias || []).some((x) => x.uid === uid && x.ate >= prevData && x.ate < data);
+        if (volta && disponivel(uid, data)) return idx;
+      }
+      return -1;
+    }
+
+    // Limite de criação de escala: 31/12 do ano que vem (AAAA-MM-DD). Ex.: em 2026 cria até 31/12/2027;
+    // a escala de 2028 só pode ser criada em 2027. Nada além disso é calculado nem gravado.
+    function limiteEscalaISO() {
+      return (new Date().getFullYear() + 1) + "-12-31";
+    }
+
+    function dataPorExtenso(iso) {
+      const dt = isoParaData(iso);
+      return NOMES_DIAS_DUPLA[dt.getUTCDay()] + ", " + iso.slice(8, 10) + " de " + NOMES_MESES_DUPLA[dt.getUTCMonth()];
+    }
+
+    // Regra de proteção: o próximo domingo (P) não muda, porque o professor já se preparou para a aula.
+    // Exceção: quando quem sai da escala está escalado em P, o admin confirma antes.
+    const NOMES_DIAS_DUPLA = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
+    const NOMES_MESES_DUPLA = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  // Desktop: a lista de Gerenciar EBD vai do topo dela até o fim da tela, sem sobrar espaço vazio embaixo
+  function ajustarAlturaGerenciarEbd() {
+    // Fim da página no desktop = base da barra lateral (ela define a altura mínima do layout)
+    const lateral = document.querySelector(".portal-sidebar");
+    const layout = lateral ? lateral.parentElement : null;
+    ["gerenciarTurmaLista", "gerenciarSalasLista"].forEach((id) => {
+      const lista = document.getElementById(id);
+      if (!lista) return;
+      if (window.innerWidth < 901) { lista.style.maxHeight = ""; return; }
+      if (!lista.offsetParent) return; // lista de um card fechado: não mede
+      const topoDoc = lista.getBoundingClientRect().top + window.scrollY;
+      // Altura mínima = a tela inteira (a lista ocupa o espaço vertical, não fica pequena).
+      // Com a barra lateral visível, a lista também vai até a base dela (fim do layout).
+      let alturaPelaLateral = 0;
+      if (layout && lateral.offsetHeight) {
+        const fimLayoutDoc = layout.getBoundingClientRect().top + window.scrollY + lateral.offsetHeight;
+        alturaPelaLateral = fimLayoutDoc - topoDoc - 27;
+      }
+      const alturaTela = window.innerHeight - 60;
+      lista.style.maxHeight = Math.max(420, alturaTela, alturaPelaLateral) + "px";
+    });
+  }
+  window.addEventListener("resize", () => {
+    const area = document.getElementById("areaCadastroSalas");
+    if (area && area.classList.contains("ativo")) ajustarAlturaGerenciarEbd();
+  });
+
   function iniciarGerenciarSalas() {
     const grid = document.querySelector("#areaCadastroSalas .professor-canvas-grid");
     if (!grid) return;
@@ -9400,6 +9485,7 @@
           alvo.classList.add("aberto");
           card.classList.add("is-ativo");
         }
+        ajustarAlturaGerenciarEbd();
       });
     });
 
@@ -9446,6 +9532,16 @@
       if (Array.isArray(sala.professores) && sala.professores.length) return sala.professores;
       if (sala.professorUid) return [{ uid: sala.professorUid, nome: sala.professorNome || sala.professorUid }];
       return [];
+    }
+    // Papel do professor na sala (1.4 seção 20): "principal", "secundario" ou "avulso"
+    function papelNormalizado(p) {
+      if (p && p.papel === "secundario") return "secundario";
+      if (p && p.papel === "avulso") return "avulso";
+      return "principal";
+    }
+    // Pool da rotação automática: sem os avulsos, que só recebem aula por atribuição manual
+    function poolRotativo(lista) {
+      return (Array.isArray(lista) ? lista : []).filter((p) => papelNormalizado(p) !== "avulso");
     }
 
     let professoresCache = [];
@@ -9816,24 +9912,11 @@
       const h = new Date();
       return h.getFullYear() + "-" + pad2(h.getMonth() + 1) + "-" + pad2(h.getDate());
     }
-    function isoParaData(iso) {
-      const [a, m, d] = iso.split("-").map(Number);
-      return new Date(Date.UTC(a, m - 1, d));
-    }
-    function isoSomaDias(iso, dias) {
-      const dt = isoParaData(iso);
-      dt.setUTCDate(dt.getUTCDate() + dias);
-      return dt.toISOString().slice(0, 10);
-    }
     function domingoNaOuDepois(iso) {
       return isoSomaDias(iso, (7 - isoParaData(iso).getUTCDay()) % 7);
     }
     function semanasEntre(isoA, isoB) {
       return Math.round((isoParaData(isoB) - isoParaData(isoA)) / (7 * 86400000));
-    }
-    function formatarData(iso) {
-      const [a, m, d] = iso.split("-");
-      return d + "/" + m + "/" + a;
     }
     function proximoDomingoEstrito() {
       return domingoNaOuDepois(isoSomaDias(hojeISO(), 1));
@@ -9862,11 +9945,11 @@
     async function aplicarNovoPool(sala, novaLista, efetivoEm, mapa) {
       // BD-015 (professores[].papel): todo professor do pool tem papel "principal" ou "secundario" naquela sala
       novaLista = novaLista.map((p) => {
-        const item = { uid: p.uid, nome: p.nome, papel: p.papel === "secundario" ? "secundario" : "principal" };
+        const item = { uid: p.uid, nome: p.nome, papel: papelNormalizado(p) };
         if (Number.isFinite(p.prioridade)) item.prioridade = p.prioridade;
         return item;
       });
-      const atual = nomesProfessoresDaSala(sala);
+      const atual = poolRotativo(nomesProfessoresDaSala(sala));
       const cicloAntigo = {
         desde: sala.escalaCiclo ? sala.escalaCiclo.desde : null,
         inicioIdx: sala.escalaCiclo ? sala.escalaCiclo.inicioIdx : 0
@@ -9879,7 +9962,7 @@
         for (let k = 0; k < atual.length; k++) {
           const cand = atual[(i0 + k) % atual.length];
           const alvo = mapa[cand.uid] || cand.uid;
-          const j = novaLista.findIndex((p) => p.uid === alvo);
+          const j = poolRotativo(novaLista).findIndex((p) => p.uid === alvo);
           if (j >= 0) { inicioIdx = j; break; }
         }
       }
@@ -9890,7 +9973,7 @@
       const listaNova = salasCache.some((s) => s.id === sala.id) ? salasCache.map((s) => (s.id === sala.id ? salaNova : s)) : salasCache.concat([salaNova]);
       const calc = calcularEscalasGerais(listaNova, efetivoEm);
       if (calc.erros.length) { await avisarNaoGravado(calc.erros); return false; }
-      if (!(await confirmarMudancasEscala(await resumoMudancasEscala(listaNova, calc.grades, efetivoEm, calc.conflitos)))) return false;
+      if (!(await confirmarMudancasEscala(await resumoMudancasEscala(listaNova, calc.grades, efetivoEm, calc.conflitos), new Set(novaLista.map((p) => p.uid))))) return false;
 
       // BD-001 (escalaCiclo), BD-002 (professores: a ordem é o rodízio)
       await updateDoc(doc(db, "salas", sala.id), {
@@ -9905,23 +9988,6 @@
       return true;
     }
 
-    // ----- Escala com ausências -----
-    // Regra: a escala segue a ordem do pool. Na data em que o professor da vez está ausente,
-    // a aula vai para o próximo disponível da ordem, e o rodízio continua a partir de quem assumiu.
-    // Sem ausências, a sequência é a mesma de professorNoCiclo.
-    // Recesso (1.4 seção 11): no domingo de recesso não há escala e o ponteiro NÃO avança.
-    // Depois do recesso, volta o mesmo professor que estaria escalado naquele domingo.
-    // excl: domingos em que um professor não pode dar aula nesta sala (conflito com principal de outra sala, 1.4 seção 10)
-    // Quem volta de ausência assume a vez no primeiro domingo disponível após o fim da ausência (1.4 seção 3).
-    // prevData: último domingo já processado. Devolve o índice de quem volta em data, ou -1.
-    function indiceRetornoAusente(ordem, ausencias, data, prevData, disponivel) {
-      for (let idx = 0; idx < ordem.length; idx++) {
-        const uid = ordem[idx].uid;
-        const volta = (ausencias || []).some((x) => x.uid === uid && x.ate >= prevData && x.ate < data);
-        if (volta && disponivel(uid, data)) return idx;
-      }
-      return -1;
-    }
 
     function escalaSimulada(ordem, ciclo, ausencias, ate, recessos, excl) {
       const saida = [];
@@ -9998,7 +10064,7 @@
           if (!temCiclo && !nomesProfessoresDaSala(s).length) return;
           const ciclo = temCiclo ? cicloDaSala(s) : { desde: efetivoEm, inicioIdx: 0 };
           if (!temCiclo) ciclos[s.id] = ciclo;
-          grades[s.id] = escalaSimulada(nomesProfessoresDaSala(s), ciclo, s.ausencias || [], fim, recessosDaSala(s.id), excl[s.id] || {})
+          grades[s.id] = escalaSimulada(poolRotativo(nomesProfessoresDaSala(s)), ciclo, s.ausencias || [], fim, recessosDaSala(s.id), excl[s.id] || {})
             .filter((g) => g.data >= efetivoEm);
         });
         const grupos = {};
@@ -10034,6 +10100,7 @@
               mudou = true;
               conflitos.push({
                 data: o.data,
+                uid: o.uid,
                 nome: o.nome,
                 vence: { id: vence.salaId, nome: vence.salaNome, papel: vence.papel, prioridade: vence.prioridade },
                 perde: { id: o.salaId, nome: o.salaNome, papel: o.papel, prioridade: o.prioridade }
@@ -10126,7 +10193,7 @@
           for (const s of salas) {
             const pos = ordem.indexOf(s.id);
             const lista = nomesProfessoresDaSala(s).map((p) => {
-              const item = { uid: p.uid, nome: p.nome, papel: p.papel === "secundario" ? "secundario" : "principal" };
+              const item = { uid: p.uid, nome: p.nome, papel: papelNormalizado(p) };
               if (p.uid === uid) item.prioridade = pos + 1;
               else if (Number.isFinite(p.prioridade)) item.prioridade = p.prioridade;
               return item;
@@ -10176,16 +10243,30 @@
       return base + "; " + c.vence.nome + " tem a prioridade definida";
     }
     // Confirmação única: só mostra o que é afetado e o motivo. Devolve true se o admin confirmar.
-    async function confirmarMudancasEscala(resumo) {
-      const conflitos = resumo.conflitos || [];
+    // envolvidos: uids dos professores alterados nesta ação. Só os conflitos desses professores aparecem.
+    // Se não informado, mostra todos os conflitos.
+    async function confirmarMudancasEscala(resumo, envolvidos) {
+      const conflitos = (resumo.conflitos || []).filter((c) => !envolvidos || envolvidos.has(c.uid));
       const perdedoras = new Set(conflitos.map((c) => c.perde.id));
       const outras = resumo.salas.filter((r) => !perdedoras.has(r.id));
       if (!conflitos.length && !outras.length) return true;
       const blocos = [];
       if (conflitos.length) {
-        blocos.push("Conflitos entre salas:");
+        // Resumo: agrupa por professor e par de salas, para não listar cada domingo (1.4 seção 18)
+        const grupos = new Map();
         conflitos.forEach((c) => {
-          blocos.push("• Conflito entre " + c.vence.nome + " e " + c.perde.nome + " no domingo " + formatarData(c.data) + ": " + motivoConflito(c) + ". " + c.perde.nome + " pula este domingo e a escala dela segue a partir daí.");
+          const k = c.vence.id + "|" + c.perde.id + "|" + c.nome;
+          if (!grupos.has(k)) grupos.set(k, []);
+          grupos.get(k).push(c);
+        });
+        blocos.push(conflitos.length + " conflito(s) entre salas, em " + grupos.size + " combinação(ões):");
+        grupos.forEach((lista) => {
+          const c0 = lista[0];
+          const datas = lista.map((c) => c.data).sort();
+          const trecho = datas.length <= 4
+            ? datas.map(formatarData).join(", ")
+            : datas.slice(0, 3).map(formatarData).join(", ") + " e mais " + (datas.length - 3);
+          blocos.push("• " + c0.nome + ": " + c0.vence.nome + " × " + c0.perde.nome + ", " + lista.length + " domingo(s) (" + trecho + "). " + motivoConflito(c0) + ". " + c0.perde.nome + " pula esses domingos.");
         });
       }
       if (outras.length) {
@@ -10208,7 +10289,11 @@
         await updateDoc(doc(db, "salas", id), { escalaCiclo: ciclos[id] });
       }
       const gravacoes = [];
+      const snapManuais = await getDocs(query(collection(db, "escalaEbd"), where("manual", "==", true)));
+      const manuais = new Set();
+      snapManuais.forEach((x) => manuais.add(x.id));
       lista.forEach((s) => (grades[s.id] || []).forEach((g) => {
+        if (manuais.has(s.id + "_" + g.data)) return; // avulso atribuído à mão: mantido
         // BD-004 (escalaEbd): um doc por domingo; professorUid pode ser null (domingo sem professor)
         // BD-018 (escalaEbd, campos recesso e observacao): domingo de recesso grava recesso: true e a observação com a volta
         gravacoes.push({
@@ -10233,14 +10318,31 @@
       }
     }
 
-    // Limite de criação de escala: 31/12 do ano que vem (AAAA-MM-DD). Ex.: em 2026 cria até 31/12/2027;
-    // a escala de 2028 só pode ser criada em 2027. Nada além disso é calculado nem gravado.
-    function limiteEscalaISO() {
-      return (new Date().getFullYear() + 1) + "-12-31";
-    }
     // Troca manual de professor num domingo (Gerenciar Escala). A sala passa a ter um novo ciclo que começa
     // nesse domingo, com o professor escolhido; a sequência segue com o próximo da ordem. Depois, reprogramação
     // geral de todas as salas (1.4 seção 12): cálculo, conflitos, confirmação e só então gravação.
+    // Avulso (1.4 seção 20): aula atribuída manualmente numa data. Não mexe na sequência da sala.
+    async function atribuirAvulsoNaData(sala, dataISO, uid, nome) {
+      const aviso = (texto) => mostrarAvisoEscala("Mudança não gravada", texto, [{ texto: "Entendi", valor: true, principal: true }]);
+      const snap = await getDocs(query(collection(db, "escalaEbd"), where("data", "==", dataISO)));
+      const outra = snap.docs.map((d) => d.data()).find((e) => e.professorUid === uid && e.salaId !== sala.id);
+      if (outra) {
+        await aviso(nome + " já está escalado(a) em " + (outra.salaNome || "outra sala") + " em " + formatarData(dataISO) + ". Escolha outro professor.");
+        return false;
+      }
+      const confirmou = await mostrarAvisoEscala("Atribuir professor avulso",
+        nome + " é avulso(a). A aula de " + formatarData(dataISO) + " em " + sala.nome + " é atribuída só nesta data. A sequência da sala não muda.",
+        [{ texto: "Cancelar", valor: false }, { texto: "Atribuir", valor: true, principal: true }]);
+      if (confirmou !== true) return false;
+      // BD-025 (escalaEbd, campo manual): aula avulsa atribuída à mão; reprogramações não sobrescrevem
+      await setDoc(doc(db, "escalaEbd", sala.id + "_" + dataISO), {
+        salaId: sala.id, salaNome: sala.nome, data: dataISO,
+        professorUid: uid, professorNome: nome, recesso: false, recessoTipo: null,
+        manual: true, atualizadoEm: serverTimestamp()
+      });
+      return true;
+    }
+
     async function trocarProfessorNaData(sala, dataISO, uid) {
       const hojeTroca = (() => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); })();
       const avisar = (texto) => mostrarAvisoEscala("Mudança não gravada", texto, [{ texto: "Entendi", valor: true, principal: true }]);
@@ -10270,7 +10372,9 @@
           if (escolha === "proximo") return trocarProfessorNaData(sala, isoSomaDias(dataISO, 7), uid);
         }
       }
-      const cicloNovo = { desde: dataISO, inicioIdx: idx };
+      if (papelNormalizado(ordem[idx]) === "avulso") return atribuirAvulsoNaData(sala, dataISO, uid, nomeProf);
+      // Índice dentro da rotação (sem os avulsos)
+      const cicloNovo = { desde: dataISO, inicioIdx: poolRotativo(ordem).findIndex((p) => p.uid === uid) };
       const listaNova = salasCache.map((s) => (s.id === sala.id ? Object.assign({}, s, { escalaCiclo: cicloNovo }) : s));
       const calc = calcularEscalasGerais(listaNova, dataISO);
       if (calc.erros.length) { await avisarNaoGravado(calc.erros); return false; }
@@ -10280,21 +10384,13 @@
         return false;
       }
       const resumo = await resumoMudancasEscala(listaNova, calc.grades, dataISO, calc.conflitos);
-      if (!(await confirmarMudancasEscala(resumo))) return false;
+      if (!(await confirmarMudancasEscala(resumo, new Set([uid])))) return false;
       calc.ciclos[sala.id] = cicloNovo;
       await gravarEscalasGerais(listaNova, calc.grades, calc.ciclos);
       sala.escalaCiclo = cicloNovo;
       return true;
     }
 
-    // Regra de proteção: o próximo domingo (P) não muda, porque o professor já se preparou para a aula.
-    // Exceção: quando quem sai da escala está escalado em P, o admin confirma antes.
-    const NOMES_DIAS_DUPLA = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
-    const NOMES_MESES_DUPLA = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
-    function dataPorExtenso(iso) {
-      const dt = isoParaData(iso);
-      return NOMES_DIAS_DUPLA[dt.getUTCDay()] + ", " + iso.slice(8, 10) + " de " + NOMES_MESES_DUPLA[dt.getUTCMonth()];
-    }
     function cicloDaSala(sala) {
       return {
         desde: sala.escalaCiclo ? sala.escalaCiclo.desde : null,
@@ -10302,7 +10398,7 @@
       };
     }
     function donoDoDomingo(sala, ausencias, iso) {
-      const g = escalaSimulada(nomesProfessoresDaSala(sala), cicloDaSala(sala), ausencias, iso, recessosDaSala(sala.id)).find((x) => x.data === iso);
+      const g = escalaSimulada(poolRotativo(nomesProfessoresDaSala(sala)), cicloDaSala(sala), ausencias, iso, recessosDaSala(sala.id)).find((x) => x.data === iso);
       return g && g.prof ? g.prof : null;
     }
     let duplaResolver = null;
@@ -10351,7 +10447,8 @@
         const listaNova = salasCache.map((s) => (s.id === sala.id ? salaNova : s));
         const calc = calcularEscalasGerais(listaNova, inicioGravacao);
         if (calc.erros.length) { await avisarNaoGravado(calc.erros); return; }
-        if (!(await confirmarMudancasEscala(await resumoMudancasEscala(listaNova, calc.grades, inicioGravacao, calc.conflitos)))) return;
+        const envolvidosAus = new Set([...(sala.ausencias || []), ...novas].map((a) => a.uid));
+        if (!(await confirmarMudancasEscala(await resumoMudancasEscala(listaNova, calc.grades, inicioGravacao, calc.conflitos), envolvidosAus))) return;
         await updateDoc(doc(db, "salas", sala.id), { ausencias: novas });
         await gravarEscalasGerais(listaNova, calc.grades, calc.ciclos);
         window.notificar(mensagem, "success");
@@ -10697,11 +10794,12 @@
         // Papel do professor nesta sala: principal (prioridade) ou secundário (cede o domingo se ele já estiver em outra sala como principal)
         const selPapel = criarSelect([
           { value: "principal", label: "Principal" },
-          { value: "secundario", label: "Secundário" }
+          { value: "secundario", label: "Secundário" },
+          { value: "avulso", label: "Avulso" }
         ]);
         selPapel.className = "sala-papel-select";
-        selPapel.title = "Principal: tem prioridade nesta sala. Secundário: cede o domingo se já estiver escalado como principal em outra sala";
-        selPapel.value = p.papel === "secundario" ? "secundario" : "principal";
+        selPapel.title = "Principal: tem prioridade nesta sala. Secundário: cede o domingo se já estiver escalado como principal em outra sala. Avulso: fora da rotação; recebe aula só por atribuição manual";
+        selPapel.value = papelNormalizado(p);
         selPapel.addEventListener("change", () => mudarPapelProfessor(sala, p.uid, selPapel.value));
         const btnRemover = document.createElement("button");
         btnRemover.type = "button";
@@ -10811,7 +10909,8 @@
           await avisarNaoGravado(calc.erros);
           return;
         }
-        if (!(await confirmarMudancasEscala(await resumoMudancasEscala(salasCache, calc.grades, r.data, calc.conflitos)))) {
+        // Recesso não altera professor: nenhum conflito entre professores é exibido
+        if (!(await confirmarMudancasEscala(await resumoMudancasEscala(salasCache, calc.grades, r.data, calc.conflitos), new Set()))) {
           recessosCache = recessosCache.filter((x) => x !== novo);
           return;
         }
@@ -10839,7 +10938,7 @@
         await avisarNaoGravado(calc.erros);
         return;
       }
-      if (!(await confirmarMudancasEscala(await resumoMudancasEscala(salasCache, calc.grades, r.data, calc.conflitos)))) {
+      if (!(await confirmarMudancasEscala(await resumoMudancasEscala(salasCache, calc.grades, r.data, calc.conflitos), new Set()))) {
         recessosCache = antes;
         return;
       }
@@ -10859,7 +10958,7 @@
     // Troca o papel (principal/secundário) de um professor na sala. Não altera a escala já gravada.
     async function mudarPapelProfessor(sala, uid, papel) {
       const lista = nomesProfessoresDaSala(sala).map((p) => {
-        const item = { uid: p.uid, nome: p.nome, papel: p.uid === uid ? papel : (p.papel === "secundario" ? "secundario" : "principal") };
+        const item = { uid: p.uid, nome: p.nome, papel: p.uid === uid ? papel : papelNormalizado(p) };
         if (Number.isFinite(p.prioridade)) item.prioridade = p.prioridade;
         return item;
       });
@@ -11084,7 +11183,8 @@
           salasFiltradas.forEach((s, idx) => {
             const dLicao = licoesSnaps[idx].exists() ? licoesSnaps[idx].data() : null;
             const porData = {};
-            if (dLicao && Array.isArray(dLicao.licoes)) dLicao.licoes.forEach((l) => { porData[l.data] = l.titulo; });
+            // numero = posição da lição no trimestre (Lição 1 a 13), usada quando a lição não tem título
+            if (dLicao && Array.isArray(dLicao.licoes)) dLicao.licoes.forEach((l, i) => { porData[l.data] = { titulo: l.titulo, numero: i + 1 }; });
             licoesPorSala[s.id] = porData;
           });
 
@@ -11140,8 +11240,16 @@
 
               const licaoEl = document.createElement("span");
               const licoesDaSalaPorData = licoesPorSala[sala.id] || {};
-              const titulo = licoesDaSalaPorData[dataISO];
-              licaoEl.textContent = titulo || "—";
+              const licaoDaData = licoesDaSalaPorData[dataISO];
+              if (licaoDaData) {
+                licaoEl.textContent = licaoDaData.titulo || ("Lição " + licaoDaData.numero);
+              } else if (!Object.keys(licoesDaSalaPorData).length) {
+                // Trimestre sem lições cadastradas: a Lição N é o N-ésimo domingo do trimestre (1 a 13)
+                const posicao = domingosTrimestre.findIndex((d) => paraISO(d) === dataISO) + 1;
+                licaoEl.textContent = posicao >= 1 && posicao <= 13 ? ("Lição " + posicao) : "—";
+              } else {
+                licaoEl.textContent = "—";
+              }
 
               const chave = sala.id + "_" + dataISO;
               const atribuicaoAtual = escalaPorChave[chave];
@@ -15882,7 +15990,7 @@
     // Gera os domingos do período para uma sala. Começa depois do último professor gravado antes do De
     // (regra 8.1), pula quem não está marcado e quem está ausente naquele domingo (regra 3).
     async function gerarRodizioSala(sala, ativos, de, ate, excl, recessos) {
-      const ordem = Array.isArray(sala.professores) ? sala.professores : [];
+      const ordem = poolRotativo(sala.professores);
       const ausencias = sala.ausencias || [];
       // BD-014 (escalaEbd, leitura por salaId): histórico da sala para continuar a sequência
       const snap = await getDocs(query(collection(db, "escalaEbd"), where("salaId", "==", sala.id)));
@@ -16017,7 +16125,7 @@
     // Prévia: ao trocar o professor de um domingo, as linhas seguintes da mesma sala são recalculadas
     // (a sequência segue com o próximo da ordem, respeitando ausências e recessos). Linhas anteriores não mudam.
     function recalcularAposTroca(prop, linha) {
-      const ordem = Array.isArray(prop.sala.professores) ? prop.sala.professores : [];
+      const ordem = poolRotativo(prop.sala.professores);
       const ativos = (rodizioPeriodo.ativosPorSala || {})[prop.sala.id] || [];
       const ausencias = prop.sala.ausencias || [];
       const i = prop.linhas.indexOf(linha);
@@ -16078,6 +16186,32 @@
       if (!rodizioPropostas.length) {
         previaRodizioLista.innerHTML = '<p class="admin-agenda-vazio">Nenhuma sala com professores marcados.</p>';
         return;
+      }
+      // Resumo dos conflitos no topo: agrupa por professor e salas, em vez de repetir em cada domingo
+      if (conflitosPrevia.length) {
+        const resumoEl = document.createElement("div");
+        resumoEl.className = "rodizio-previa-aviso";
+        resumoEl.style.cssText = "margin-bottom:12px;";
+        const tituloEl = document.createElement("strong");
+        tituloEl.textContent = conflitosPrevia.length + " conflito(s): professor escalado em duas salas no mesmo domingo. A gravação fica bloqueada até resolver.";
+        resumoEl.appendChild(tituloEl);
+        const agrupados = new Map();
+        conflitosPrevia.forEach((g) => {
+          const salasNomes = g.map((o) => o.salaNome).sort().join(" × ");
+          const k = g[0].nome + "|" + salasNomes;
+          if (!agrupados.has(k)) agrupados.set(k, { nome: g[0].nome, salas: salasNomes, datas: [] });
+          agrupados.get(k).datas.push(g[0].data);
+        });
+        agrupados.forEach((a) => {
+          const ds = a.datas.sort();
+          const trecho = ds.length <= 4
+            ? ds.map(dataBrDeIso).join(", ")
+            : ds.slice(0, 3).map(dataBrDeIso).join(", ") + " e mais " + (ds.length - 3);
+          const linhaEl = document.createElement("div");
+          linhaEl.textContent = "• " + a.nome + ": " + a.salas + ", " + ds.length + " domingo(s) (" + trecho + ")";
+          resumoEl.appendChild(linhaEl);
+        });
+        previaRodizioLista.appendChild(resumoEl);
       }
       rodizioPropostas.forEach((prop) => {
         const bloco = document.createElement("div");
@@ -16179,7 +16313,7 @@
             const grupo = conflitosPrevia.find((g) => g[0].data === l.data && g[0].uid === l.uid && g.some((o) => o.salaId === prop.sala.id));
             if (grupo) {
               const outras = grupo.filter((o) => o.salaId !== prop.sala.id).map((o) => o.salaNome + " (" + (o.papel === "secundario" ? "secundário" : "principal") + ")");
-              avisos.push("CONFLITO: também escalado em " + outras.join(", ") + ". Troque o professor");
+              avisos.push("CONFLITO com " + outras.join(", "));
             }
           }
           if (l.uid && l.uid === anteriorUid) avisos.push("mesmo professor do domingo anterior");
