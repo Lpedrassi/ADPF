@@ -3952,18 +3952,6 @@
       </button>
     </div>
 
-    <hr style="border:0;border-top:1px solid var(--border-strong);margin:20px 0;">
-    <div class="professor-canvas-grid">
-      <button type="button" class="professor-canvas-card" id="btnCriarRodizioSala">
-        <span class="professor-canvas-titulo">Gerar escala de professor</span>
-        <span class="professor-canvas-sub">Gera o rodízio de um período, com prévia antes de gravar</span>
-      </button>
-      <button type="button" class="professor-canvas-card" id="btnExcluirEscalaProfessores">
-        <span class="professor-canvas-titulo">Excluir escala de professores</span>
-        <span class="professor-canvas-sub">Apaga datas da escala já gravada, a partir da lista de Gerenciar Escala</span>
-      </button>
-    </div>
-
     <div id="canvaSalaListas" class="canva-sanfona-conteudo">
       <p class="admin-agenda-info"><strong>Lista de ausências da EBD</strong>: os motivos aparecem na Chamada do Professor e nos relatórios de todo o site. Ao renomear ou excluir um motivo, os relatórios antigos são mantidos.</p>
       <div class="admin-form">
@@ -4055,9 +4043,19 @@
     </div>
 
     <div id="canvaSalaExtra" class="canva-sanfona-conteudo">
-      <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+      <div class="professor-canvas-grid" style="grid-template-columns:repeat(2,260px);justify-content:center;margin-bottom:12px;">
+        <button type="button" class="professor-canvas-card" id="btnCriarRodizioSala">
+          <span class="professor-canvas-titulo">Gerar escala de professores</span>
+          <span class="professor-canvas-sub">Gera o rodízio de um período, com prévia antes de gravar</span>
+        </button>
+        <button type="button" class="professor-canvas-card" id="btnExcluirEscalaProfessores">
+          <span class="professor-canvas-titulo">Excluir escala de professores</span>
+          <span class="professor-canvas-sub">Apaga datas da escala já gravada</span>
+        </button>
+      </div>
+      <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
         <button type="button" id="btnCancelarExclusaoEscala" class="btn-admin" hidden>Cancelar exclusão</button>
-        <button type="button" id="btnGravarExclusaoEscala" class="btn-admin" hidden>Gravar exclusão</button>
+        <button type="button" id="btnGravarExclusaoEscala" class="btn-admin" hidden>Excluir</button>
       </div>
       <p id="escalaExcluirAviso" class="admin-agenda-info" hidden>Marque as datas que quer apagar. Só são apagadas as datas que já têm escala gravada.</p>
       <div class="admin-form-linha escala-filtro-linha">
@@ -10214,6 +10212,42 @@
       }
     }
 
+    // Troca manual de professor num domingo (Gerenciar Escala). A sala passa a ter um novo ciclo que começa
+    // nesse domingo, com o professor escolhido; a sequência segue com o próximo da ordem. Depois, reprogramação
+    // geral de todas as salas (1.4 seção 12): cálculo, conflitos, confirmação e só então gravação.
+    async function trocarProfessorNaData(sala, dataISO, uid) {
+      const hojeTroca = (() => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); })();
+      const avisar = (texto) => mostrarAvisoEscala("Mudança não gravada", texto, [{ texto: "Entendi", valor: true, principal: true }]);
+      if (!uid) return false;
+      if (dataISO < hojeTroca) {
+        await avisar("Não se altera a escala de datas passadas. Escolha um domingo de hoje em diante.");
+        return false;
+      }
+      const ordem = Array.isArray(sala.professores) ? sala.professores : [];
+      const idx = ordem.findIndex((p) => p.uid === uid);
+      const nomeProf = idx >= 0 ? (ordem[idx].nome || uid) : uid;
+      if (idx < 0) return false;
+      if ((sala.ausencias || []).some((x) => x.uid === uid && x.de <= dataISO && dataISO <= x.ate)) {
+        await avisar(nomeProf + " está ausente(a) em " + formatarData(dataISO) + ". Escolha outro professor ou ajuste a ausência.");
+        return false;
+      }
+      const cicloNovo = { desde: dataISO, inicioIdx: idx };
+      const listaNova = salasCache.map((s) => (s.id === sala.id ? Object.assign({}, s, { escalaCiclo: cicloNovo }) : s));
+      const calc = calcularEscalasGerais(listaNova, dataISO);
+      if (calc.erros.length) { await avisarNaoGravado(calc.erros); return false; }
+      const g = (calc.grades[sala.id] || []).find((x) => x.data === dataISO);
+      if (!g || !g.prof || g.prof.uid !== uid) {
+        await avisar(nomeProf + " não pode ficar em " + sala.nome + " em " + formatarData(dataISO) + ", porque está em conflito com outra sala.");
+        return false;
+      }
+      const resumo = await resumoMudancasEscala(listaNova, calc.grades, dataISO, calc.conflitos);
+      if (!(await confirmarMudancasEscala(resumo))) return false;
+      calc.ciclos[sala.id] = cicloNovo;
+      await gravarEscalasGerais(listaNova, calc.grades, calc.ciclos);
+      sala.escalaCiclo = cicloNovo;
+      return true;
+    }
+
     // Regra de proteção: o próximo domingo (P) não muda, porque o professor já se preparou para a aula.
     // Exceção: quando quem sai da escala está escalado em P, o admin confirma antes.
     const NOMES_DIAS_DUPLA = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
@@ -11097,25 +11131,20 @@
               select.value = uidSelecionado || "";
 
               select.addEventListener("change", async () => {
+                // Troca de professor num domingo: recalcula a sala a partir dele e a reprogramação geral (1.4 seção 12)
                 select.disabled = true;
-                const professor = professoresDaSala.find((p) => p.uid === select.value);
                 try {
-                  await setDoc(doc(db, "escalaEbd", chave), {
-                    salaId: sala.id,
-                    salaNome: sala.nome,
-                    data: dataISO,
-                    professorUid: select.value || null,
-                    professorNome: professor ? professor.nome : "",
-                    atualizadoEm: serverTimestamp()
-                  });
-                  statusEl.textContent = "Escala de " + sala.nome + " (" + dataFormatada + ") salva.";
-                  statusEl.className = "admin-agenda-status ok";
+                  const ok = await trocarProfessorNaData(sala, dataISO, select.value);
+                  if (ok) {
+                    statusEl.textContent = "Escala de " + sala.nome + " recalculada a partir de " + dataFormatada + ".";
+                    statusEl.className = "admin-agenda-status ok";
+                  }
                 } catch (err) {
                   statusEl.textContent = "Não foi possível salvar a escala. " + (err.message || "");
                   statusEl.className = "admin-agenda-status erro";
                   console.error(err);
                 } finally {
-                  select.disabled = false;
+                  await renderGrade();
                 }
               });
 
@@ -11253,6 +11282,14 @@
       });
 
       renderGradeEscala = renderGrade;
+      // Usado pela prévia gravada: leva a lista para o mês do período e recarrega
+      window.__irParaMesEscala = (iso) => {
+        const [a, m] = String(iso || "").split("-").map(Number);
+        if (!a || !m) return renderGrade();
+        ano = a;
+        mesIndex = m - 1;
+        return renderGrade();
+      };
       renderGrade();
     }
 
@@ -15882,6 +15919,35 @@
       renderPreviaRodizio();
     }
 
+    // Prévia: ao trocar o professor de um domingo, as linhas seguintes da mesma sala são recalculadas
+    // (a sequência segue com o próximo da ordem, respeitando ausências e recessos). Linhas anteriores não mudam.
+    function recalcularAposTroca(prop, linha) {
+      const ordem = Array.isArray(prop.sala.professores) ? prop.sala.professores : [];
+      const ativos = (rodizioPeriodo.ativosPorSala || {})[prop.sala.id] || [];
+      const ausencias = prop.sala.ausencias || [];
+      const i = prop.linhas.indexOf(linha);
+      const idxEscolhido = ordem.findIndex((q) => q.uid === linha.uid);
+      if (i < 0 || idxEscolhido < 0 || !ordem.length) return;
+      let p = (idxEscolhido + 1) % ordem.length;
+      for (let j = i + 1; j < prop.linhas.length; j++) {
+        const l = prop.linhas[j];
+        if (l.recesso) continue; // recesso: não consome posição (1.4 seção 11)
+        let escolhido = -1;
+        for (let k = 0; k < ordem.length; k++) {
+          const idx = (p + k) % ordem.length;
+          const q = ordem[idx];
+          if (!ativos.includes(q.uid)) continue;
+          if (ausencias.some((x) => x.uid === q.uid && x.de <= l.data && l.data <= x.ate)) continue;
+          escolhido = idx;
+          break;
+        }
+        if (escolhido < 0) { l.uid = ""; l.nome = ""; p = (p + 1) % ordem.length; continue; }
+        l.uid = ordem[escolhido].uid;
+        l.nome = ordem[escolhido].nome || ordem[escolhido].uid;
+        p = (escolhido + 1) % ordem.length;
+      }
+    }
+
     function renderPreviaRodizio() {
       const P = isoDeData(proximoDomingoRodizio());
       const conflitosPrevia = conflitosRodizio();
@@ -15949,6 +16015,7 @@
             l.uid = q ? q.uid : "";
             l.nome = q ? (q.nome || q.uid) : "";
             if (q) l.recesso = false; // escolher um professor tira o recesso desse domingo
+            recalcularAposTroca(prop, l);
             renderPreviaRodizio();
           });
           linha.append(rotulo, dataEl, sel);
@@ -16024,6 +16091,9 @@
         previaRodizioConfirma.hidden = true;
         fecharOverlay(modalPreviaRodizio);
         window.notificar("Escala de professores gravada: " + gravacoes.length + " domingo(s).", "success");
+        // Atualiza Gerenciar Escala e mostra o mês do De da prévia gravada
+        if (typeof window.__irParaMesEscala === "function") window.__irParaMesEscala(rodizioPeriodo.de);
+        else if (typeof renderGradeEscala === "function") renderGradeEscala();
       } catch (err) {
         previaRodizioStatus.textContent = "Não foi possível gravar a escala. " + (err.message || "");
         console.error(err);
