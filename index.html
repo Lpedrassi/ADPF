@@ -9912,15 +9912,35 @@
     // Recesso (1.4 seção 11): no domingo de recesso não há escala e o ponteiro NÃO avança.
     // Depois do recesso, volta o mesmo professor que estaria escalado naquele domingo.
     // excl: domingos em que um professor não pode dar aula nesta sala (conflito com principal de outra sala, 1.4 seção 10)
+    // Quem volta de ausência assume a vez no primeiro domingo disponível após o fim da ausência (1.4 seção 3).
+    // prevData: último domingo já processado. Devolve o índice de quem volta em data, ou -1.
+    function indiceRetornoAusente(ordem, ausencias, data, prevData, disponivel) {
+      for (let idx = 0; idx < ordem.length; idx++) {
+        const uid = ordem[idx].uid;
+        const volta = (ausencias || []).some((x) => x.uid === uid && x.ate >= prevData && x.ate < data);
+        if (volta && disponivel(uid, data)) return idx;
+      }
+      return -1;
+    }
+
     function escalaSimulada(ordem, ciclo, ausencias, ate, recessos, excl) {
       const saida = [];
       if (!ordem.length || !ciclo || !ciclo.desde) return saida;
       const len = ordem.length;
       let p = ((ciclo.inicioIdx || 0) % len + len) % len;
       const lista = ausencias || [];
+      const disponivel = (uid, data) => !lista.some((x) => x.uid === uid && x.de <= data && data <= x.ate) && !(excl && excl[data] && excl[data].has(uid));
+      let prevData = isoSomaDias(ciclo.desde, -7);
       for (let data = ciclo.desde; data <= ate; data = isoSomaDias(data, 7)) {
         if (recessos && recessos.has(data)) {
           saida.push({ data: data, prof: null, recesso: true });
+          continue;
+        }
+        const volta = indiceRetornoAusente(ordem, lista, data, prevData, disponivel);
+        prevData = data;
+        if (volta >= 0) {
+          saida.push({ data: data, prof: ordem[volta] });
+          p = (volta + 1) % len;
           continue;
         }
         let escolhido = -1;
@@ -9963,7 +9983,7 @@
     // Quem fica no domingo: principal antes de secundário; entre iguais, a menor prioridade (1 = mais alta).
     // Salas sem ciclo começam no primeiro professor do pool, a partir de efetivoEm (1.4 seção 13).
     function calcularEscalasGerais(lista, efetivoEm) {
-      // Limite de 12 meses a partir de hoje: nada além disso é calculado nem gravado
+      // Limite: 31/12 do ano que vem (nada além disso é calculado nem gravado)
       const fim = limiteEscalaISO();
       const excl = {};
       let grades = {};
@@ -10213,11 +10233,10 @@
       }
     }
 
-    // Limite de criação de escala: 12 meses a partir de hoje (AAAA-MM-DD). Não se cria escala acima disso.
+    // Limite de criação de escala: 31/12 do ano que vem (AAAA-MM-DD). Ex.: em 2026 cria até 31/12/2027;
+    // a escala de 2028 só pode ser criada em 2027. Nada além disso é calculado nem gravado.
     function limiteEscalaISO() {
-      const d = new Date();
-      const l = new Date(d.getFullYear() + 1, d.getMonth(), d.getDate());
-      return l.getFullYear() + "-" + String(l.getMonth() + 1).padStart(2, "0") + "-" + String(l.getDate()).padStart(2, "0");
+      return (new Date().getFullYear() + 1) + "-12-31";
     }
     // Troca manual de professor num domingo (Gerenciar Escala). A sala passa a ter um novo ciclo que começa
     // nesse domingo, com o professor escolhido; a sequência segue com o próximo da ordem. Depois, reprogramação
@@ -10227,7 +10246,7 @@
       const avisar = (texto) => mostrarAvisoEscala("Mudança não gravada", texto, [{ texto: "Entendi", valor: true, principal: true }]);
       if (!uid) return false;
       if (dataISO > limiteEscalaISO()) {
-        await avisar("Não se cria escala além de 12 meses a partir de hoje (até " + formatarData(limiteEscalaISO()) + ").");
+        await avisar("Não se cria escala além de " + formatarData(limiteEscalaISO()) + " (até o fim do ano que vem).");
         return false;
       }
       if (dataISO < hojeTroca) {
@@ -10241,6 +10260,15 @@
       if ((sala.ausencias || []).some((x) => x.uid === uid && x.de <= dataISO && dataISO <= x.ate)) {
         await avisar(nomeProf + " está ausente(a) em " + formatarData(dataISO) + ". Escolha outro professor ou ajuste a ausência.");
         return false;
+      }
+      // Próximo domingo (P) protegido: se a troca tira quem já está escalado em P, o admin confirma antes
+      if (dataISO === proximoDomingoEstrito()) {
+        const donoAtual = donoDoDomingo(sala, sala.ausencias || [], dataISO);
+        if (donoAtual && donoAtual.uid !== uid) {
+          const escolha = await confirmarAlteracaoProtegida(dataISO);
+          if (escolha === null) return false;
+          if (escolha === "proximo") return trocarProfessorNaData(sala, isoSomaDias(dataISO, 7), uid);
+        }
       }
       const cicloNovo = { desde: dataISO, inicioIdx: idx };
       const listaNova = salasCache.map((s) => (s.id === sala.id ? Object.assign({}, s, { escalaCiclo: cicloNovo }) : s));
@@ -11262,9 +11290,39 @@
           statusEl.className = "admin-agenda-status erro";
           return;
         }
-        const datas = chaves.map((c) => c.slice(-10)).sort();
+        // Exclusão em cascata (1.4 seção 15): em cada sala marcada, apaga a data marcada e todas as seguintes.
+        // Também zera o ciclo da sala (escalaCiclo), para o próximo cálculo não recriar as datas apagadas.
+        const primeiraPorSala = {};
+        chaves.forEach((c) => {
+          const salaId = c.slice(0, -11);
+          const data = c.slice(-10);
+          if (!primeiraPorSala[salaId] || data < primeiraPorSala[salaId]) primeiraPorSala[salaId] = data;
+        });
+        const paraApagar = new Map();
+        // Último domingo mantido de cada sala (antes da data apagada): a sequência continua a partir dele
+        const ultimoMantido = {};
+        try {
+          for (const salaId of Object.keys(primeiraPorSala)) {
+            const snap = await getDocs(query(collection(db, "escalaEbd"), where("salaId", "==", salaId)));
+            snap.forEach((x) => {
+              const e = x.data();
+              if ((e.data || "") >= primeiraPorSala[salaId]) { paraApagar.set(x.id, e.data); return; }
+              if (e.professorUid && (!ultimoMantido[salaId] || e.data > ultimoMantido[salaId].data)) {
+                ultimoMantido[salaId] = { data: e.data, uid: e.professorUid };
+              }
+            });
+          }
+        } catch (err) {
+          statusEl.textContent = "Não foi possível consultar as escalas para exclusão. " + (err.message || "");
+          statusEl.className = "admin-agenda-status erro";
+          console.error(err);
+          return;
+        }
+        chaves.forEach((c) => { if (!paraApagar.has(c)) paraApagar.set(c, c.slice(-10)); });
+        const datas = [...paraApagar.values()].sort();
+        const salasAfetadas = Object.keys(primeiraPorSala).length;
         const confirmou = await mostrarAvisoEscala("Excluir escala de professores",
-          "Serão apagadas " + chaves.length + " escala(s) gravada(s), de " + formatarData(datas[0]) + " a " + formatarData(datas[datas.length - 1]) + ".\n\nIsso não pode ser desfeito. Confirma a exclusão?",
+          "Serão apagadas " + paraApagar.size + " escala(s) gravada(s) em " + salasAfetadas + " sala(s), de " + formatarData(datas[0]) + " a " + formatarData(datas[datas.length - 1]) + ".\n\nEm cada sala, a exclusão vale a partir da data marcada: as datas seguintes também são apagadas.\n\nIsso não pode ser desfeito. Confirma a exclusão?",
           [
             { texto: "Cancelar", valor: false },
             { texto: "Excluir", valor: true, principal: true }
@@ -11272,12 +11330,24 @@
         if (confirmou !== true) return;
         btnGravarExclusao.disabled = true;
         try {
-          for (let i = 0; i < chaves.length; i += 400) {
+          const ids = [...paraApagar.keys()];
+          for (let i = 0; i < ids.length; i += 400) {
             const lote = writeBatch(db);
-            chaves.slice(i, i + 400).forEach((c) => lote.delete(doc(db, "escalaEbd", c)));
+            ids.slice(i, i + 400).forEach((id) => lote.delete(doc(db, "escalaEbd", id)));
             await lote.commit();
           }
-          statusEl.textContent = chaves.length + " escala(s) excluída(s).";
+          for (const salaId of Object.keys(primeiraPorSala)) {
+            const sCache = salasCache.find((s) => s.id === salaId);
+            const pool = sCache && Array.isArray(sCache.professores) ? sCache.professores : [];
+            const u = ultimoMantido[salaId];
+            const idx = u ? pool.findIndex((q) => q.uid === u.uid) : -1;
+            // Continua a sequência do último domingo mantido, pela ordem do pool: o próximo da ordem assume a data apagada
+            // Sem domingo mantido (ou professor fora do pool), a sala volta ao início do pool
+            const ciclo = idx >= 0 && pool.length ? { desde: primeiraPorSala[salaId], inicioIdx: (idx + 1) % pool.length } : null;
+            await updateDoc(doc(db, "salas", salaId), { escalaCiclo: ciclo || deleteField() });
+            if (sCache) { if (ciclo) sCache.escalaCiclo = ciclo; else delete sCache.escalaCiclo; }
+          }
+          statusEl.textContent = paraApagar.size + " escala(s) excluída(s) em " + salasAfetadas + " sala(s).";
           statusEl.className = "admin-agenda-status ok";
           modoExcluir = false;
           selecionadasExcluir.clear();
@@ -15829,10 +15899,21 @@
         if (i >= 0) p = (i + 1) % ordem.length;
       }
       const linhas = [];
+      let prevData = isoSomaDias(de, -7);
+      const disponivelRod = (uid, data) => ativos.includes(uid)
+        && !ausencias.some((x) => x.uid === uid && x.de <= data && data <= x.ate)
+        && !(excl && excl[data] && excl[data].has(uid));
       for (const data of domingosEntreRodizio(de, ate)) {
         // Recesso (1.4 seção 11): sem professor, e o ponteiro não avança
         if (recessos && recessos.has(data)) {
           linhas.push({ data: data, uid: "", nome: "", recesso: true });
+          continue;
+        }
+        const volta = indiceRetornoAusente(ordem, ausencias, data, prevData, disponivelRod);
+        prevData = data;
+        if (volta >= 0) {
+          linhas.push({ data: data, uid: ordem[volta].uid, nome: ordem[volta].nome });
+          p = (volta + 1) % ordem.length;
           continue;
         }
         let escolhido = -1;
@@ -15909,6 +15990,7 @@
           const r = await gerarRodizioSala(sala, ativos, de, ate, excl[sala.id] || {}, recessosDaSala(sala.id));
           props.push({
             sala: sala,
+            excl: Object.assign({}, excl[sala.id] || {}),
             anterior: r.anterior,
             linhas: r.linhas.map((l) => ({ data: l.data, uid: l.uid, nome: l.nome, recesso: l.recesso === true, incluir: true, antes: r.existentes[l.data] || null }))
           });
@@ -15942,9 +16024,19 @@
       const idxEscolhido = ordem.findIndex((q) => q.uid === linha.uid);
       if (i < 0 || idxEscolhido < 0 || !ordem.length) return;
       let p = (idxEscolhido + 1) % ordem.length;
+      let prevData = linha.data;
+      const disponivelTroca = (uid, data) => ativos.includes(uid) && !ausencias.some((x) => x.uid === uid && x.de <= data && data <= x.ate);
       for (let j = i + 1; j < prop.linhas.length; j++) {
         const l = prop.linhas[j];
         if (l.recesso) continue; // recesso: não consome posição (1.4 seção 11)
+        const volta = indiceRetornoAusente(ordem, ausencias, l.data, prevData, disponivelTroca);
+        prevData = l.data;
+        if (volta >= 0) {
+          l.uid = ordem[volta].uid;
+          l.nome = ordem[volta].nome || ordem[volta].uid;
+          p = (volta + 1) % ordem.length;
+          continue;
+        }
         let escolhido = -1;
         for (let k = 0; k < ordem.length; k++) {
           const idx = (p + k) % ordem.length;
@@ -15959,6 +16051,23 @@
         l.nome = ordem[escolhido].nome || ordem[escolhido].uid;
         p = (escolhido + 1) % ordem.length;
       }
+    }
+
+    // Reordena a sequência de uma sala na prévia. A nova ordem vale para o pool da sala (salas.professores),
+    // que é gravado junto com a prévia. As linhas da sala são refeitas a partir do De com a nova ordem.
+    async function moverNaOrdemPrevia(prop, i, delta) {
+      const j = i + delta;
+      const lista = Array.isArray(prop.sala.professores) ? prop.sala.professores.slice() : [];
+      if (j < 0 || j >= lista.length) return;
+      [lista[i], lista[j]] = [lista[j], lista[i]];
+      prop.sala = Object.assign({}, prop.sala, { professores: lista });
+      prop.ordemAlterada = true;
+      const ativos = (rodizioPeriodo.ativosPorSala || {})[prop.sala.id] || [];
+      const r = await gerarRodizioSala(prop.sala, ativos, rodizioPeriodo.de, rodizioPeriodo.ate, prop.excl || {}, recessosDaSala(prop.sala.id));
+      prop.anterior = r.anterior;
+      prop.linhas = r.linhas.map((l) => ({ data: l.data, uid: l.uid, nome: l.nome, recesso: l.recesso === true, incluir: true, antes: r.existentes[l.data] || null }));
+      renderPreviaRodizio();
+      previaRodizioStatus.textContent = "Ordem de " + prop.sala.nome + " alterada. As linhas dessa sala foram refeitas. Confira os conflitos antes de gravar.";
     }
 
     function renderPreviaRodizio() {
@@ -15983,6 +16092,32 @@
           bloco.appendChild(av);
         }
         const ordem = Array.isArray(prop.sala.professores) ? prop.sala.professores : [];
+        // Ordem da sequência: ▲▼ mudam a ordem do pool da sala (gravada junto com a prévia)
+        const ordemBox = document.createElement("div");
+        ordemBox.className = "rodizio-ordem";
+        ordemBox.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 10px;";
+        const ordemTitulo = document.createElement("span");
+        ordemTitulo.textContent = "Ordem da sequência:";
+        ordemBox.appendChild(ordemTitulo);
+        ordem.forEach((q, i) => {
+          const item = document.createElement("span");
+          item.textContent = (i + 1) + ". " + (q.nome || q.uid) + " ";
+          const subir = document.createElement("button");
+          subir.type = "button";
+          subir.textContent = "▲";
+          subir.title = "Subir na ordem";
+          subir.disabled = i === 0;
+          subir.addEventListener("click", () => moverNaOrdemPrevia(prop, i, -1));
+          const descer = document.createElement("button");
+          descer.type = "button";
+          descer.textContent = "▼";
+          descer.title = "Descer na ordem";
+          descer.disabled = i === ordem.length - 1;
+          descer.addEventListener("click", () => moverNaOrdemPrevia(prop, i, 1));
+          item.append(subir, descer);
+          ordemBox.appendChild(item);
+        });
+        bloco.appendChild(ordemBox);
         let anteriorUid = prop.anterior ? prop.anterior.uid : "";
         // Agrupa os domingos por mês (janeiro, fevereiro...) dentro da sala
         const grupos = [];
@@ -16096,6 +16231,14 @@
       if (!gravacoes.length) { previaRodizioStatus.textContent = "Nenhum domingo marcado para gravar."; return; }
       previaRodizioStatus.textContent = "Gravando...";
       try {
+        // Ordem alterada na prévia: grava o pool da sala (salas.professores), para a próxima escala nascer dessa ordem
+        for (const prop of rodizioPropostas.filter((p) => p.ordemAlterada)) {
+          await updateDoc(doc(db, "salas", prop.sala.id), { professores: prop.sala.professores });
+          const sc = salasCache.find((s) => s.id === prop.sala.id);
+          if (sc) sc.professores = prop.sala.professores;
+          const rc = rodizioSalasCache.find((s) => s.id === prop.sala.id);
+          if (rc) rc.professores = prop.sala.professores;
+        }
         for (let i = 0; i < gravacoes.length; i += 400) {
           const lote = writeBatch(db);
           gravacoes.slice(i, i + 400).forEach((g) => lote.set(g.ref, g.dados));
@@ -16164,10 +16307,10 @@
       if (!ate) { marcarErroRodizio(ateEl); ateEl.scrollIntoView({ block: "center", behavior: "smooth" }); rodizioSalaStatus.textContent = "Informe o Até em dd/mm/aaaa."; return; }
       if (de < isoDeData(new Date())) { marcarErroRodizio(deEl); rodizioSalaStatus.textContent = "O De não pode ser no passado."; return; }
       if (ate < de) { marcarErroRodizio(ateEl); rodizioSalaStatus.textContent = "O Até não pode ser anterior ao De."; return; }
-      // Limite de 12 meses a partir de hoje: não se cria escala além disso
+      // Limite: 31/12 do ano que vem. Não se cria escala além disso
       const limite = limiteEscalaISO();
-      if (de > limite) { marcarErroRodizio(deEl); deEl.scrollIntoView({ block: "center", behavior: "smooth" }); rodizioSalaStatus.textContent = "O De não pode ser depois de " + formatarData(limite) + " (12 meses a partir de hoje)."; return; }
-      if (ate > limite) { marcarErroRodizio(ateEl); ateEl.scrollIntoView({ block: "center", behavior: "smooth" }); rodizioSalaStatus.textContent = "O Até não pode ser depois de " + formatarData(limite) + " (12 meses a partir de hoje)."; return; }
+      if (de > limite) { marcarErroRodizio(deEl); deEl.scrollIntoView({ block: "center", behavior: "smooth" }); rodizioSalaStatus.textContent = "O De não pode ser depois de " + formatarData(limite) + " (fim do ano que vem)."; return; }
+      if (ate > limite) { marcarErroRodizio(ateEl); ateEl.scrollIntoView({ block: "center", behavior: "smooth" }); rodizioSalaStatus.textContent = "O Até não pode ser depois de " + formatarData(limite) + " (fim do ano que vem)."; return; }
       const ativosPorSala = {};
       document.querySelectorAll(".rodizio-prof:checked").forEach((c) => {
         (ativosPorSala[c.dataset.sala] = ativosPorSala[c.dataset.sala] || []).push(c.dataset.uid);
